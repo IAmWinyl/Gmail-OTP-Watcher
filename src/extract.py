@@ -17,11 +17,18 @@ def decode_hdr(value):
         return value
 
 
+# Links aren't text anyone reads, and they're full of digit runs: a Google
+# security alert's "rfn%3D127" once read as the code "3D127".
+_URL = re.compile(r"<?https?://\S+>?")
+
+
 def to_blocks(text):
     """Split text into its visual blocks (one per non-empty line), with
-    whitespace collapsed and invisible characters (zero-width joiners etc.)
-    dropped so they can't stop a block from reading as a bare code."""
-    text = unicodedata.normalize("NFKC", text or "")
+    whitespace collapsed, links removed, and invisible characters (zero-width
+    joiners etc.) dropped so they can't stop a block from reading as a bare
+    code."""
+    text = _URL.sub(" ", text or "")
+    text = unicodedata.normalize("NFKC", text)
     text = "".join(ch for ch in text
                    if ch == "\n" or not unicodedata.category(ch).startswith("C"))
     return [b for b in (re.sub(r"\s+", " ", ln).strip() for ln in text.split("\n")) if b]
@@ -31,17 +38,41 @@ def to_blocks(text):
 # "confirmation code" or "authorization code" are deliberately absent: DMV
 # appointments and card receipts print those right above their own numbers.
 # A bare "log in" is absent too ("Log in to your account" is in every receipt).
+# Past tense is absent as well: "PIN Verified" on a card receipt and
+# "Authenticated Aug 24" on a sign-in alert report something already done,
+# they never introduce a code to type.
 VERIFY_KW = re.compile(
-    r"verif|passcode|one[\s-]?time|\botp\b|authenticat|\b2fa\b"
+    r"verif(?!ied)|passcode|one[\s-]?time|single[\s-]?use|\botp\b"
+    r"|authenticat(?!ed)|\b2fa\b"
     r"|two[\s-]?(?:factor|step)|multi[\s-]?factor"
     r"|(?:sign[\s-]?in|log[\s-]?in|login)\s+code",
     re.IGNORECASE,
 )
 
-# A whole block that is nothing but a code: 4-8 digits, or 4-8 uppercase
-# letters/digits with at least one of each (Steam's "6PVGY"), so a shouty word
-# like TYPEFIRE never qualifies.
-CODE_BLOCK = re.compile(r"\d{4,8}|(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*\d)[A-Z0-9]{4,8}")
+# A code: 4-8 digits, or 4-8 uppercase letters/digits with at least one of each
+# (Steam's "6PVGY"), so a shouty word like TYPEFIRE never qualifies.
+_CODE = r"(?:\d{4,8}|(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*\d)[A-Z0-9]{4,8})"
+
+# A whole block that is nothing but a code.
+CODE_BLOCK = re.compile(_CODE)
+
+# The same code sitting inside a longer block. Hyphens count as boundaries from
+# the inside, so this can't bite a 7-digit chunk out of an order number like
+# 111-4000445-0831426.
+CODE_IN_TEXT = re.compile(rf"(?<![A-Za-z0-9-]){_CODE}(?![A-Za-z0-9-])")
+
+_MONTHS = r"jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec"
+
+# Dates and clock times are mostly 4-digit runs, and security mail prints them
+# right beside verification wording ("Time: Nov 23, 2026 5:57 PM UTC"). A year
+# is never the code, so these spans are skipped.
+DATE_TIME = re.compile(
+    rf"\b(?:{_MONTHS})[a-z]*\.?\s+\d{{1,2}}(?:st|nd|rd|th)?\s*,?\s*(?:\d{{4}})?"
+    rf"|\b\d{{1,2}}(?:st|nd|rd|th)?\s+(?:{_MONTHS})[a-z]*\.?\s*,?\s*(?:\d{{4}})?"
+    r"|\b\d{1,2}[:.]\d{2}(?::\d{2})?\s*(?:[ap]\.?m\.?)?"
+    r"|\b\d{1,4}[/-]\d{1,2}[/-]\d{1,4}\b",
+    re.IGNORECASE,
+)
 
 # How many blocks a code may sit from its verification wording. Real ones are
 # directly above or below it ("Your one-time passcode:" then the code).
@@ -51,10 +82,14 @@ KW_REACH = 2
 def extract_code(subject, bodies):
     """Pull a verification code out of an email, or None.
 
-    Senders put sign-in codes on their own: a line of their own in plain text,
-    a bold paragraph or table cell of their own in HTML. Receipts, coupons and
-    appointment emails put theirs inline ("Auth code: 015016"). So a code has
-    to be a whole block by itself, with verification wording in a nearby block.
+    What makes a code a code is the verification wording beside it, so a code
+    counts when it sits in, or within KW_REACH blocks of, a block carrying that
+    wording. Plenty of senders give the code a block of its own ("Your
+    one-time passcode:" then the digits), but plenty write it inline instead
+    ("Your verification code is 666314"), so requiring a block of its own
+    misses them. Receipts and appointment emails that print "Auth code: 015016"
+    are turned away by VERIFY_KW, which has no generic "code:" term.
+
     Each body (plain and HTML) is checked separately, since a sender can put
     the code alone in one and mid-sentence in the other.
     """
@@ -67,15 +102,20 @@ def extract_code(subject, bodies):
         if not kw:
             continue
         for i, block in enumerate(blocks):
-            if not CODE_BLOCK.fullmatch(block):
-                continue
             dist = min(abs(i - k) for k in kw)
             if dist > KW_REACH:
                 continue
-            # Closest wording wins; tie-break toward 6-digit codes, then position
-            score = (dist, 0 if len(block) == 6 else 1, i)
-            if best is None or score < best[0]:
-                best = (score, block)
+            alone = CODE_BLOCK.fullmatch(block) is not None
+            dates = [m.span() for m in DATE_TIME.finditer(block)]
+            for m in CODE_IN_TEXT.finditer(block):
+                if any(s < m.end() and m.start() < e for s, e in dates):
+                    continue  # part of a date or a clock time
+                code = m.group()
+                # Closest wording wins, then a code on a line of its own, then
+                # 6 digits (the common length), then position.
+                score = (dist, 0 if alone else 1, 0 if len(code) == 6 else 1, i)
+                if best is None or score < best[0]:
+                    best = (score, code)
     return best[1] if best else None
 
 
