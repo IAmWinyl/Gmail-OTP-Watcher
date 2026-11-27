@@ -3,6 +3,7 @@ to the clipboard with a chime while you're at the computer."""
 import base64
 import email
 import os
+import threading
 import time
 import traceback
 
@@ -39,6 +40,9 @@ EXIT_NEEDS_HUMAN = 0
 EXIT_CRASH = 1
 
 POLL_SECONDS = 0.8
+# Seconds of failed checks before the tray turns red, then before a dialog.
+TROUBLE_AFTER = 30
+ALERT_AFTER = 10 * 60
 
 
 def process_email(subject, bodies):
@@ -95,13 +99,27 @@ def _rate_limited(error):
         or (error.resp.status == 403 and "ratelimitexceeded" in str(error).lower()))
 
 
-def poll_for_new_emails(creds):
+def _alert_outage(down, reason, limited, details):
+    """One dialog per outage, on its own thread so retries carry on behind it."""
+    hint = ("\n\nThe quota is shared by everything using the same Google Cloud "
+            "project, such as tools/eval_otp.py." if limited else "")
+    threading.Thread(target=notify, daemon=True, args=(
+        "OTP Watcher can't check Gmail",
+        f"Checking for new mail has failed for {int(down // 60)} minutes, so OTP "
+        f"codes are NOT being copied.\n\nReason: {reason}{hint}\n\n"
+        "It keeps retrying on its own, and the tray icon turns green again once "
+        "it gets through.", details)).start()
+
+
+def poll_for_new_emails(creds, state=None):
     """Follow new inbox mail until stopped. Failed checks are retried with
-    backoff."""
+    backoff; state() shows red while they last and green once one works."""
+    state = state or (lambda *args: None)
     service = build("gmail", "v1", credentials=creds)
     user_id = "me"
     start_history_id = None  # fetched in the loop, so it shares the retries
     failing_since = None
+    alerted = False
     delay = 0
 
     while True:
@@ -146,7 +164,8 @@ def poll_for_new_emails(creds):
 
             if failing_since is not None:
                 log.info(f"Gmail reachable again after {int(time.time() - failing_since)}s")
-                failing_since, delay = None, 0
+                state("running", "Watching for OTP emails.")
+                failing_since, alerted, delay = None, False, 0
             time.sleep(POLL_SECONDS)
 
         except RefreshError:
@@ -157,10 +176,19 @@ def poll_for_new_emails(creds):
                 start_history_id = None  # too old: start again from now
                 continue
             failing_since = failing_since or time.time()
+            down = time.time() - failing_since
             limited = _rate_limited(error)
             # Retrying fast keeps a per-minute quota used up, so back off.
             delay = min(max(delay * 2, 15 if limited else 2), 60)
+            reason, details = describe_failure(error)
+            if limited:
+                reason = "Gmail's per-minute request quota is used up."
             print(f"Can't check Gmail, retrying in {delay}s: {error}")
+            if down >= TROUBLE_AFTER:
+                state("trouble", reason)
+            if down >= ALERT_AFTER and not alerted:
+                alerted = True
+                _alert_outage(down, reason, limited, details)
             time.sleep(delay)
 
 
@@ -239,7 +267,7 @@ def run_watcher(on_state=None):
         creds = get_credentials(token_path, creds_path)
         print("Started Gmail agent, monitoring")
         state("running", "Watching for OTP emails.")
-        poll_for_new_emails(creds)
+        poll_for_new_emails(creds, state)
         return EXIT_NEEDS_HUMAN
     except KeyboardInterrupt:
         print("\nStopped.")

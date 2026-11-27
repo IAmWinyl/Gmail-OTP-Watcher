@@ -33,6 +33,7 @@ LOG_PATH = os.path.join(HERE, "otp_watcher.log")
 STATES = {
     "starting": ("#d4a017", "Starting..."),
     "running": ("#2e9e4f", "Watching"),
+    "trouble": ("#d13438", "NOT WORKING (retrying)"),
     "stopped": ("#8a8a8a", "Stopped"),
     "failed": ("#d13438", "NOT RUNNING"),
 }
@@ -90,7 +91,7 @@ def run(run_watcher):
     def apply_state(name, detail):
         state["name"], state["detail"] = name, detail
         color, label = STATES.get(name, STATES["stopped"])
-        icon.icon = _icon_image(color, alert=(name == "failed"))
+        icon.icon = _icon_image(color, alert=(name in ("failed", "trouble")))
         # Windows caps the tooltip near 128 chars, so trim the reason to fit.
         head = "OTP Watcher - " + label
         icon.title = head + (chr(10) + _clip(detail, 120 - len(head)) if detail else "")
