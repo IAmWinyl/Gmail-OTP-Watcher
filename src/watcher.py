@@ -38,6 +38,8 @@ IDLE_LIMIT_SECONDS = 60
 EXIT_NEEDS_HUMAN = 0
 EXIT_CRASH = 1
 
+POLL_SECONDS = 0.8
+
 
 def process_email(subject, bodies):
     """Copy the code and beep. Returns True if a code was found/copied."""
@@ -86,15 +88,27 @@ def with_network_retry(fn, what):
             delay = min(delay * 2, 60)
 
 
+def _rate_limited(error):
+    """Gmail's per-minute quota is used up (a 429, or a 403 rateLimitExceeded)."""
+    return isinstance(error, HttpError) and (
+        error.resp.status == 429
+        or (error.resp.status == 403 and "ratelimitexceeded" in str(error).lower()))
+
+
 def poll_for_new_emails(creds):
+    """Follow new inbox mail until stopped. Failed checks are retried with
+    backoff."""
     service = build("gmail", "v1", credentials=creds)
     user_id = "me"
-    start_history_id = with_network_retry(
-        lambda: service.users().getProfile(userId=user_id).execute()["historyId"],
-        "Initial profile fetch")
+    start_history_id = None  # fetched in the loop, so it shares the retries
+    failing_since = None
+    delay = 0
 
     while True:
         try:
+            if start_history_id is None:
+                start_history_id = service.users().getProfile(
+                    userId=user_id).execute()["historyId"]
             changes = []
             page_token = None
             while True:
@@ -130,23 +144,24 @@ def poll_for_new_emails(creds):
                         continue
                     fetch_email(mid, creds)
 
-            time.sleep(0.8)
+            if failing_since is not None:
+                log.info(f"Gmail reachable again after {int(time.time() - failing_since)}s")
+                failing_since, delay = None, 0
+            time.sleep(POLL_SECONDS)
 
         except RefreshError:
-            raise  # permanent auth failure: let main() notify and stop
-        except HttpError as error:
-            if error.resp.status == 404:
-                # startHistoryId expired/too old: resync to current.
-                start_history_id = with_network_retry(
-                    lambda: service.users().getProfile(userId=user_id).execute()["historyId"],
-                    "History resync")
-                print("History expired; resynced.")
-            else:
-                print(f"HTTP error, retrying: {error}")
-                time.sleep(2)
+            raise  # permanent auth failure: let run_watcher() notify and stop
         except Exception as error:
-            print(f"An error occurred, retrying: {error}")
-            time.sleep(2)
+            if isinstance(error, HttpError) and error.resp.status == 404:
+                print("History expired; resyncing.")
+                start_history_id = None  # too old: start again from now
+                continue
+            failing_since = failing_since or time.time()
+            limited = _rate_limited(error)
+            # Retrying fast keeps a per-minute quota used up, so back off.
+            delay = min(max(delay * 2, 15 if limited else 2), 60)
+            print(f"Can't check Gmail, retrying in {delay}s: {error}")
+            time.sleep(delay)
 
 
 SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
