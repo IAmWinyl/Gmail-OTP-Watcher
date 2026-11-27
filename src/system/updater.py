@@ -14,9 +14,30 @@ import tempfile
 
 import requests
 
-from system.runtime import APP_NAME, NO_WINDOW
+from system.runtime import APP_NAME, NO_WINDOW, app_dir
 
 MAC = platform.system() == "Darwin"
+
+
+def _dismissed_path():
+    return os.path.join(app_dir(), "update_dismissed")
+
+
+def dismissed():
+    """The release tag the user turned down, so it's never offered again."""
+    try:
+        with open(_dismissed_path()) as f:
+            return f.read().strip() or None
+    except OSError:
+        return None
+
+
+def dismiss(tag):
+    try:
+        with open(_dismissed_path(), "w") as f:
+            f.write(tag)
+    except OSError:
+        pass
 
 
 def _git(*args):

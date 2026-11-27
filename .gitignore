@@ -12,6 +12,9 @@ token.json
 # Lock file
 *.lock
 
+# Remembered "no" to an update
+update_dismissed
+
 # Cache files
 *.pyc
 *.pyo

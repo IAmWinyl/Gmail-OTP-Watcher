@@ -20,6 +20,9 @@ from system.logs import log
 from system.runtime import app_dir
 
 UPDATE_CHECK_SECONDS = 24 * 3600
+# Only the check at launch asks; later ones just update the menu. Right after
+# login the network may not be up yet, so that one retries after these waits.
+LAUNCH_RETRY_SECONDS = (15, 30, 60)
 # How often to look at the clock between checks. A plain 24h sleep only counts
 # time the computer is awake, so a laptop that's mostly asleep would go days
 # between checks; waking up briefly and comparing wall-clock time catches up
@@ -133,28 +136,53 @@ def run(run_watcher):
             ask("OTP Watcher update",
                 f"OTP Watcher {tag} is out (you have {updater.VERSION}). To update, "
                 "pull the latest code and run install.py again.")
+            updater.dismiss(tag)
         elif asked_from_menu or ask(
                 "OTP Watcher update",
                 f"OTP Watcher {tag} is available (you have {updater.VERSION}). "
-                "Update now? It restarts on its own afterwards.",
-                yes="Update", no="Later"):
+                "Update now? It restarts on its own afterwards.\n\nIf not, it won't "
+                "ask about this version again. Update stays in the tray menu.",
+                yes="Update", no="Not now"):
             update_now(release)
+        else:
+            updater.dismiss(tag)
+
+    def newest():
+        """(newer release or None, whether the check got an answer)."""
+        try:
+            return updater.newer_release(), True
+        except Exception as e:
+            log.info(f"Update check failed: {e}")
+            return None, False
+
+    def show_update(release):
+        update["release"] = release
+        on_main(icon.update_menu)
 
     def check_for_updates():
         settled.wait()
-        while True:
-            last_check = time.time()
-            try:
-                release = updater.newer_release()
-            except Exception as e:
-                log.info(f"Update check failed: {e}")
-                release = None
-            if release:
-                update["release"] = release
-                on_main(icon.update_menu)
+        release, ok = newest()
+        for wait in LAUNCH_RETRY_SECONDS:
+            if ok:
+                break
+            time.sleep(wait)
+            release, ok = newest()
+        if release:
+            show_update(release)
+            if updater.dismissed() != release["tag_name"]:
                 offer_update(release)
-            while time.time() - last_check < UPDATE_CHECK_SECONDS:
-                time.sleep(UPDATE_POLL_SECONDS)
+        last_ok = time.time() if ok else None
+        while True:
+            # Wall-clock daily, since sleep doesn't count while the computer
+            # is asleep; a failed check is retried at the next poll.
+            time.sleep(UPDATE_POLL_SECONDS)
+            if last_ok and time.time() - last_ok < UPDATE_CHECK_SECONDS:
+                continue
+            release, ok = newest()
+            if ok:
+                last_ok = time.time()
+            if release:
+                show_update(release)
 
     def update_text(_):
         release = update["release"]
