@@ -1,5 +1,4 @@
-"""Watching Gmail: sign in, follow new inbox mail, and copy each sign-in code
-to the clipboard with a chime while you're at the computer."""
+"""Follow new Gmail inbox mail and copy sign-in codes to the clipboard."""
 import base64
 import email
 import os
@@ -23,19 +22,12 @@ from system.runtime import FROZEN, app_dir
 from system.sound import beep
 
 
-# History/labels we never want to act on (your own outgoing/test mail).
-# Only act on mail that actually landed in the inbox. This correctly handles
-# self-sent test emails (which carry SENT *and* INBOX) and ignores the
-# draft/trash intermediates Gmail creates while composing/forwarding.
+# Requiring INBOX (rather than excluding SENT) keeps self-sent test mail.
 REQUIRE_LABEL = "INBOX"
 
-# Only copy/beep when you've used the keyboard/mouse within this many seconds.
-# When you've been away longer (e.g. doing the verification on your phone), new
-# codes are silently skipped. Raise this if it ever skips a code you wanted.
+# Codes arriving after this long away (e.g. signing in on your phone) are skipped.
 IDLE_LIMIT_SECONDS = 60
 
-
-# Exit codes: 0 when the watcher stopped on purpose or needs you, 1 on a crash.
 EXIT_NEEDS_HUMAN = 0
 EXIT_CRASH = 1
 
@@ -76,8 +68,7 @@ def fetch_email(email_id, creds):
 
 
 def with_network_retry(fn, what):
-    """Run fn(), retrying transient network failures with capped backoff.
-    Permanent auth failures (RefreshError) propagate immediately."""
+    """Run fn(), retrying transient network failures with capped backoff."""
     delay = 5
     while True:
         try:
@@ -112,8 +103,7 @@ def _alert_outage(down, reason, limited, details):
 
 
 def poll_for_new_emails(creds, state=None):
-    """Follow new inbox mail until stopped. Failed checks are retried with
-    backoff; state() shows red while they last and green once one works."""
+    """Follow new inbox mail until stopped, retrying failed checks with backoff."""
     state = state or (lambda *args: None)
     service = build("gmail", "v1", credentials=creds)
     user_id = "me"
@@ -139,8 +129,7 @@ def poll_for_new_emails(creds, state=None):
                 page_token = resp.get("nextPageToken")
                 if not page_token:
                     break
-            # resp is the last page; its historyId is the newest checkpoint.
-            start_history_id = resp["historyId"]
+            start_history_id = resp["historyId"]  # the last page's is the newest
 
             seen = set()  # avoid double-processing within one batch
             for change in changes:
@@ -153,11 +142,9 @@ def poll_for_new_emails(creds, state=None):
                     labels = set(msg.get("labelIds", []))
                     log.debug(f"detected {mid} labels={sorted(labels)}")
                     if REQUIRE_LABEL not in labels:
-                        continue  # not in inbox (draft/trash/etc.)
+                        continue
                     idle = idle_seconds()
                     if idle > IDLE_LIMIT_SECONDS:
-                        # Away from the computer: skip silently. History still
-                        # advances below, so we won't replay this on return.
                         log.debug(f"skipping {mid} (idle {int(idle)}s)")
                         continue
                     fetch_email(mid, creds)
@@ -169,7 +156,7 @@ def poll_for_new_emails(creds, state=None):
             time.sleep(POLL_SECONDS)
 
         except RefreshError:
-            raise  # permanent auth failure: let run_watcher() notify and stop
+            raise  # permanent: run_watcher() reports it
         except Exception as error:
             if isinstance(error, HttpError) and error.resp.status == 404:
                 print("History expired; resyncing.")
@@ -196,15 +183,13 @@ SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
 
 
 def paths():
-    """(token.json, credentials.json) in app_dir(), not the CWD, which is
-    System32 or / when launched at login."""
+    """(token.json, credentials.json). Not in the CWD: at login that's System32 or /."""
     here = app_dir()
     return os.path.join(here, "token.json"), os.path.join(here, "credentials.json")
 
 
 def sign_in(creds_path, token_path, open_browser=False, success_message=None):
-    """Run Google's browser consent flow and save the resulting token. Without
-    open_browser it prints the link instead (a terminal run)."""
+    """Browser consent flow; saves the token. Prints the link unless open_browser."""
     flow = InstalledAppFlow.from_client_secrets_file(creds_path, SCOPES)
     kwargs = {"success_message": success_message} if success_message else {}
     creds = flow.run_local_server(port=54461, open_browser=open_browser, **kwargs)
@@ -214,13 +199,10 @@ def sign_in(creds_path, token_path, open_browser=False, success_message=None):
 
 
 def get_credentials(token_path, creds_path):
-    """Load/refresh credentials, or sign in from the terminal on a source run
-    with no token yet. Waits out transient network failures (e.g. DNS not up
-    yet right after boot) instead of crashing. Permanent failures
-    (invalid_scope / invalid_grant) raise RefreshError."""
+    """Load or refresh the saved sign-in, else sign in. RefreshError if it's rejected."""
     creds = None
     if os.path.exists(token_path):
-        # NOTE: delete token.json and regenerate it if you change SCOPES
+        # Changing SCOPES needs a fresh token.json.
         creds = Credentials.from_authorized_user_file(token_path, SCOPES)
     if creds and creds.valid:
         return creds
@@ -233,16 +215,14 @@ def get_credentials(token_path, creds_path):
 
 
 def run_watcher(on_state=None):
-    """Run the watcher to completion. Reports lifecycle changes through
-    on_state(state, detail) so a UI can show them. Returns an exit code."""
+    """Run until stopped, reporting state changes to on_state. Returns an exit code."""
     def state(name, detail="", failure=None):
         if on_state:
             on_state(name, detail, failure)
 
     token_path, creds_path = paths()
     if FROZEN:
-        # The setup window handles signing in, and it opens on the next launch
-        # whenever there's no saved sign-in.
+        # The setup window signs in again on the next launch.
         sign_in_again = "Quit OTP Watcher from its menu and open it again to sign back in."
     else:
         sign_in_again = "Run src/main.py again to sign back in."
@@ -275,8 +255,7 @@ def run_watcher(on_state=None):
         return EXIT_NEEDS_HUMAN
     except RefreshError as e:
         print(f"Auth failure: {e}")
-        # The saved sign-in is permanently rejected, so drop it: the next
-        # launch then signs in fresh instead of failing the same way.
+        # Drop the rejected token so the next launch signs in fresh.
         try:
             os.remove(token_path)
         except OSError:

@@ -1,8 +1,5 @@
-"""Windows: list the app under Settings > Apps > Installed apps, and do the
-uninstall that entry runs ("OTP Watcher.exe" --uninstall).
-
-Only per-user registry keys are used (HKCU), so no admin rights are needed.
-"""
+"""Windows: the Installed apps entry, and the uninstall it runs. Uses HKCU only,
+so no admin rights are needed."""
 import os
 import shutil
 import subprocess
@@ -41,8 +38,7 @@ def unregister():
 
 
 def uninstall():
-    """Stop the running copy, remove it from login and Installed apps, and
-    delete its sign-in, log and the .exe itself."""
+    """Stop the app and remove its login entry, Installed apps entry, data and .exe."""
     if not ask(APP_NAME, "Uninstall OTP Watcher? This removes the app, its Gmail "
                "sign-in and its log.", yes="Uninstall", no="Cancel"):
         return 1
@@ -53,8 +49,7 @@ def uninstall():
         os.remove(autostart.ENTRY)
     unregister()
     shutil.rmtree(app_dir(), ignore_errors=True)  # sign-in, credentials, log
-    # A running .exe can't delete itself, so a helper removes it (and the copy
-    # an update left behind) once this process exits.
+    # A running .exe can't delete itself, so a helper does once this one exits.
     q = lambda s: s.replace("'", "''")
     subprocess.Popen(["powershell", "-NoProfile", "-Command",
                       f"Wait-Process -Id {me} -ErrorAction SilentlyContinue; "

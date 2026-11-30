@@ -1,5 +1,4 @@
-"""Logging: to the console when there is one, otherwise to a size-capped
-rotating file in the app's data folder."""
+"""Logging to the console, or without one to a size-capped rotating file."""
 import logging
 import os
 import sys
@@ -8,15 +7,13 @@ from logging.handlers import RotatingFileHandler
 from system.runtime import app_dir
 
 
-# Debug logging records each email's sender and subject and the codes copied.
 # Off by default so the log never becomes a record of your mail.
 DEBUG = "--debug" in sys.argv
 log = logging.getLogger("otp_watcher")
 
 
 class _StreamToLogger:
-    """Minimal writable-stream shim so existing print()/tracebacks flow into a
-    rotating log. Buffers partial writes and emits one log record per line."""
+    """File-like shim sending print() and tracebacks to the log, a line per record."""
     def __init__(self, logger, level):
         self.logger = logger
         self.level = level
@@ -39,9 +36,7 @@ class _StreamToLogger:
 
 
 def setup_logging():
-    """Without a console (the packaged app, or started at login), route output
-    to a size-capped rotating logfile in app_dir() so it can never fill the
-    disk (~4 MB max total). Console runs log to the console instead."""
+    """Without a console, log to a rotating file in app_dir() that stays under ~4 MB."""
     try:
         interactive = sys.stdout is not None and sys.stdout.isatty()
     except Exception:

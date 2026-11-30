@@ -1,7 +1,4 @@
-"""Set up OTP Watcher on this machine: build the app, put your Google
-credentials in place, and start it now and at every login. The first launch
-opens your browser to sign in to Gmail.
-
+"""Build OTP Watcher, install it, and start it now and at every login.
 Rerun it after pulling new code to update.
 
 Usage:
@@ -31,8 +28,7 @@ VENV_PY = (os.path.join(VENV, "Scripts", "python.exe") if WINDOWS
            else os.path.join(VENV, "bin", "python3"))
 
 if MAC:
-    # The main Applications folder is writable for admin accounts; anyone else
-    # gets the one in their home folder.
+    # Admins get the main Applications folder, others the one in their home folder.
     APP = (f"/Applications/{NAME}.app" if os.access("/Applications", os.W_OK)
            else os.path.expanduser(f"~/Applications/{NAME}.app"))
     DATA = os.path.expanduser(f"~/Library/Application Support/{NAME}")
@@ -56,9 +52,7 @@ def run(*cmd, check=True, quiet=False):
 
 
 def find_credentials():
-    """The OAuth client file, if it's already installed or in the project
-    folder (Google names the download client_secret_<id>.json). None means the
-    app asks for it with a file picker on first launch."""
+    """The installed or downloaded OAuth client file, or None for the app to ask."""
     candidates = [os.path.join(DATA, "credentials.json"),
                   os.path.join(HERE, "credentials.json"),
                   os.path.join(HERE, "dist", "credentials.json")]  # old .exe setup
@@ -90,9 +84,7 @@ def build():
 
 
 def stop():
-    """Stop any running copy, including launch agents from the old manual
-    setup (labelled com.<name>.gmailotpwatcher), which would otherwise keep
-    starting a second watcher."""
+    """Stop any running copy, including launch agents from the old manual setup."""
     if MAC:
         run("launchctl", "bootout", f"{DOMAIN}/{LABEL}", check=False, quiet=True)
         for path in glob.glob(os.path.join(AGENTS, "*.plist")):
@@ -112,14 +104,13 @@ def stop():
 
 
 def place_secrets(creds):
-    """Copy the credentials (and any existing sign-in) into the app's data
-    folder. Done before building, since the old .exe setup kept them in dist/."""
+    """Copy credentials and any sign-in to the data folder, before the build
+    replaces dist/ (where the old .exe setup kept them)."""
     os.makedirs(DATA, exist_ok=True)
     dest = os.path.join(DATA, "credentials.json")
     if creds and os.path.abspath(creds) != os.path.abspath(dest):
         shutil.copy2(creds, dest)
-    # Reuse a sign-in from running it from source or the old .exe setup, so
-    # there's no browser trip.
+    # Reuse an existing sign-in so there's no browser trip.
     for token in (os.path.join(HERE, "token.json"), os.path.join(HERE, "dist", "token.json")):
         if os.path.exists(token) and not os.path.exists(os.path.join(DATA, "token.json")):
             shutil.copy2(token, os.path.join(DATA, "token.json"))
@@ -146,8 +137,7 @@ def launch():
 
 def install():
     place_secrets(find_credentials())
-    # Stop first: a copy running from dist/ (the old .exe setup) would block
-    # the build from replacing it.
+    # A copy running from dist/ would block the build from replacing it.
     print("Stopping any running copy...")
     stop()
     built = build()
@@ -164,8 +154,7 @@ def install():
 
 
 def uninstall():
-    """Stop it, remove it from login, and delete the app along with its
-    sign-in, credentials and log. The project folder isn't touched."""
+    """Stop it and delete the app, its login entry and its data (not the project)."""
     stop()
     if MAC:
         if os.path.exists(AGENT):

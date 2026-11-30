@@ -6,7 +6,6 @@ import subprocess
 from system.runtime import bundled_path
 
 
-# Custom "OTP copied" chime, shipped with the app.
 SOUND_FILE = bundled_path("otp_chime.wav")
 
 

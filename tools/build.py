@@ -1,12 +1,7 @@
-"""Builds the standalone app: OTP Watcher.exe on Windows, OTP Watcher.app on
-macOS. Python and all packages are inside it.
+"""Build the standalone app into dist/. install.py runs this for you.
 
-Run: python tools/build.py   (install.py runs this for you)
-     python tools/build.py --release   (the GitHub release workflow; lets the app
-                                  update itself from later releases)
-
-The result lands in dist/. Secrets are deliberately not baked in: the app reads
-credentials.json and writes token.json / its log from app_dir() in main.py.
+Run: python tools/build.py [--release]
+--release is for the GitHub release workflow; it lets the app update itself.
 """
 import os
 import platform
@@ -40,9 +35,8 @@ def make_icon():
 
 
 def hide_from_dock(app):
-    """Mark the .app as menu-bar-only (no Dock icon, no app menu). PyInstaller
-    has no flag for this, and editing Info.plist breaks the bundle's ad-hoc
-    signature, which Apple Silicon refuses to launch, so re-sign after."""
+    """Make the .app menu-bar-only, then re-sign: editing Info.plist breaks the
+    signature, and Apple Silicon won't launch an unsigned app."""
     info = os.path.join(app, "Contents", "Info.plist")
     with open(info, "rb") as f:
         plist = plistlib.load(f)
@@ -53,8 +47,7 @@ def hide_from_dock(app):
 
 
 def write_version(release):
-    """Bake the version, source repo and build kind into the app, read by
-    updater.py. Removed after the build so source runs ask git instead."""
+    """Bake the version, repo and build kind in for updater.py; removed afterwards."""
     sys.path.insert(0, SRC)
     from system import updater
     version, repo = updater.from_git()
@@ -66,8 +59,7 @@ def write_version(release):
 
 
 def require_tk():
-    """The setup window needs Tk. Python usually includes it, but Homebrew's
-    doesn't, and without it the app would build fine and then fail to open."""
+    """Exit early without Tk (Homebrew's Python lacks it): the app wouldn't open."""
     import importlib.util
     if importlib.util.find_spec("_tkinter") is None:
         version = f"{sys.version_info.major}.{sys.version_info.minor}"
@@ -84,8 +76,7 @@ def main():
     cmd = [
         sys.executable, "-m", "PyInstaller",
         "--noconfirm", "--clean", "--log-level", "ERROR",
-        # --windowed: no console window, since this is a tray app. On macOS it
-        # also makes the .app bundle.
+        # No console window; on macOS this also makes the .app bundle.
         "--windowed",
         "--name", NAME,
         "--icon", icon,
@@ -99,8 +90,7 @@ def main():
         cmd += ["--osx-bundle-identifier", BUNDLE_ID,
                 "--hidden-import", "pystray._darwin"]
     else:
-        # --onefile: one .exe to copy around. (On macOS a .app is already one
-        # thing to copy, and PyInstaller is dropping onefile .app support.)
+        # One .exe to copy around (PyInstaller is dropping onefile for .app).
         cmd += ["--onefile",
                 "--hidden-import", "pystray._win32",
                 "--hidden-import", "PIL._tkinter_finder"]

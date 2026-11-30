@@ -1,9 +1,4 @@
-"""System-tray front end for the OTP watcher.
-
-Keeps a status icon in the notification area for as long as the process lives,
-so "no icon" means not running and a red icon means running-but-broken. Without
-this, a dead watcher looks exactly like a quiet one.
-"""
+"""Tray icon: none means not running, a red one means running but broken."""
 import os
 import sys
 import threading
@@ -20,13 +15,9 @@ from system.logs import log
 from system.runtime import app_dir
 
 UPDATE_CHECK_SECONDS = 24 * 3600
-# Only the check at launch asks; later ones just update the menu. Right after
-# login the network may not be up yet, so that one retries after these waits.
+# Only the launch check asks; it retries while the network comes up after login.
 LAUNCH_RETRY_SECONDS = (15, 30, 60)
-# How often to look at the clock between checks. A plain 24h sleep only counts
-# time the computer is awake, so a laptop that's mostly asleep would go days
-# between checks; waking up briefly and comparing wall-clock time catches up
-# within this long of the computer waking.
+# Checks go by the wall clock, since sleep() doesn't count time spent asleep.
 UPDATE_POLL_SECONDS = 15 * 60
 
 HERE = app_dir()
@@ -43,8 +34,7 @@ STATES = {
 
 
 def _icon_image(color, alert=False, out=64):
-    """Envelope glyph with a status dot, drawn large and downscaled for edges.
-    out=256 gives the full-detail render the app icon build needs."""
+    """Envelope with a status dot, drawn at 256px and downscaled to `out`."""
     size = 256
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -102,15 +92,13 @@ def run(run_watcher):
 
     def on_main(fn, *args):
         if platform.system() == "Darwin":
-            # AppKit kills the process if the menu bar is touched off the main
-            # thread, and the watcher and update checks run on their own.
+            # AppKit kills the process if the menu bar is touched off the main thread.
             from PyObjCTools import AppHelper
             AppHelper.callAfter(fn, *args)
         else:
             fn(*args)
 
-    # Set once the watcher has finished starting (running or failed), so an
-    # update question never lands in the middle of first-launch setup.
+    # So an update question never lands in the middle of first-launch setup.
     settled = threading.Event()
 
     def set_state(name, detail="", failure=None):
@@ -173,8 +161,7 @@ def run(run_watcher):
                 offer_update(release)
         last_ok = time.time() if ok else None
         while True:
-            # Wall-clock daily, since sleep doesn't count while the computer
-            # is asleep; a failed check is retried at the next poll.
+            # A failed check is retried at the next poll.
             time.sleep(UPDATE_POLL_SECONDS)
             if last_ok and time.time() - last_ok < UPDATE_CHECK_SECONDS:
                 continue
@@ -243,9 +230,7 @@ def run(run_watcher):
             log.info(f"Couldn't add to Installed apps: {e}")
 
     def setup(icon):
-        # Start the watcher only once the icon is showing: on Windows, a state
-        # change that lands while it's still appearing is lost, and the dot
-        # stays amber after the watcher is actually running.
+        # Only once the icon shows: on Windows, a state change before that is lost.
         icon.visible = True
         start_worker()
         threading.Thread(target=check_for_updates, daemon=True).start()

@@ -1,9 +1,5 @@
-"""First-launch setup: one window that walks you through choosing your Google
-client file and signing in to Gmail, before the tray icon starts.
-
-Runs on the main thread and is fully closed before the tray starts, since on
-macOS both Tk and the tray need the main thread.
-"""
+"""First-launch setup: choose the Google client file and sign in. It closes
+before the tray starts, since on macOS both need the main thread."""
 import json
 import os
 import platform
@@ -159,8 +155,7 @@ def run():
     if os.path.exists(creds_path) and not _check_client_file(creds_path):
         step1_done("the client file you set up before")
 
-    # Centre it and bring it to the front: a menu bar app's first window
-    # otherwise opens behind whatever you were using.
+    # Centre and raise it, or a menu bar app's window opens behind the others.
     root.update_idletasks()
     x = (root.winfo_screenwidth() - root.winfo_width()) // 2
     y = (root.winfo_screenheight() - root.winfo_height()) // 3

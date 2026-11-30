@@ -1,9 +1,5 @@
-"""Ask-first updates from the GitHub releases of the repo the app was built from.
-
-Release builds (made by the GitHub release workflow) download the new version
-and swap themselves out. Self-built copies only say a new version is out, since
-replacing them could throw away local code changes.
-"""
+"""Updates from GitHub releases. Self-built copies are only told a version is
+out, since replacing them could throw away local changes."""
 import os
 import platform
 import re
@@ -51,12 +47,9 @@ def _git(*args):
 
 
 def from_git():
-    """(version, "owner/repo") from the checkout: the nearest release tag and
-    the GitHub repo it was cloned from. Either can be None."""
-    # Highest release tag on this exact commit first: git describe picks an
-    # arbitrary one when a commit has several (v1.0.4 and v1.0.5 on the same
-    # code), and a build stamped with the lower one keeps offering the update
-    # it already is.
+    """(version, "owner/repo") from the git checkout; either can be None."""
+    # Highest tag on HEAD first: describe picks any of several, and a build
+    # stamped with a lower one keeps offering itself as an update.
     on_head = _git("tag", "--points-at", "HEAD", "--list", "v[0-9]*", "--sort=-version:refname")
     version = (on_head.split() or [None])[0] if on_head else None
     version = version or _git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*")
@@ -97,8 +90,7 @@ def newer_release():
 
 
 def cleanup():
-    """Windows: remove the old .exe an update left behind (it can't delete
-    itself while running)."""
+    """Windows: remove the .old.exe an update left (it couldn't delete itself)."""
     if getattr(sys, "frozen", False) and not MAC:
         old = sys.executable[:-4] + ".old.exe"
         if os.path.exists(old):
@@ -109,8 +101,7 @@ def cleanup():
 
 
 def apply(release):
-    """Download the release for this machine, put it in place of the running
-    app, and start it once this process exits. The caller then quits."""
+    """Download and swap in the release; it starts once this process quits."""
     asset = next((a for a in release.get("assets", []) if a["name"] == asset_name()), None)
     if asset is None:
         raise RuntimeError(f"Release {release.get('tag_name')} has no {asset_name()}")
@@ -124,16 +115,14 @@ def apply(release):
                 f.write(chunk)
 
     pid = os.getpid()
-    # The new copy outlives this one, so it must not reuse this process's
-    # unpacked PyInstaller files, which get deleted when this one exits.
+    # The new copy outlives this one, so it mustn't reuse this one's unpacked files.
     env = {**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}
     if MAC:
         app = os.path.abspath(os.path.join(sys.executable, "..", "..", ".."))
         subprocess.run(["ditto", "-x", "-k", download, tmp], check=True)
         staged = app + ".new"
         shutil.rmtree(staged, ignore_errors=True)
-        # Stage beside the app first so a failure never leaves it half-copied.
-        # ditto keeps the bundle's symlinks and signature intact.
+        # Stage first so a failure can't leave it half-copied; ditto keeps the signature.
         subprocess.run(["ditto", os.path.join(tmp, APP_NAME + ".app"), staged], check=True)
         os.rename(app, os.path.join(tmp, "previous.app"))
         os.rename(staged, app)

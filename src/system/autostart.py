@@ -1,10 +1,5 @@
-"""Start-at-login registration for the packaged app, owned by the app itself so
-a downloaded copy sets itself up on first launch.
-
-macOS: a launch agent in ~/Library/LaunchAgents. Windows: a shortcut in the
-Startup folder. Both point at whatever executable is running, so moving the
-app and relaunching it re-points them.
-"""
+"""Start at login for the packaged app: a launch agent on macOS, a Startup
+folder shortcut on Windows, both pointing at the running executable."""
 import os
 import platform
 import plistlib
@@ -16,8 +11,7 @@ from system.runtime import APP_NAME, NO_WINDOW, app_dir
 LABEL = "com.gmail-otp-watcher"
 MAC = platform.system() == "Darwin"
 
-# Present when you've turned off start-at-login from the tray menu, so a later
-# launch doesn't quietly turn it back on.
+# Turned off from the menu: a later launch mustn't turn it back on.
 OFF_MARKER = os.path.join(app_dir(), "start-at-login-off")
 
 if MAC:
@@ -44,8 +38,7 @@ def _write_entry():
                 if plistlib.load(f) == agent:
                     return
         os.makedirs(os.path.dirname(ENTRY), exist_ok=True)
-        # Written, not loaded: loading it now would start a second copy. launchd
-        # picks it up at the next login.
+        # Not loaded: that would start a second copy. launchd loads it at login.
         with open(ENTRY, "wb") as f:
             plistlib.dump(agent, f)
     else:
@@ -58,8 +51,7 @@ def _write_entry():
 
 
 def sync():
-    """On launch: register (or re-point) start-at-login unless it's been
-    turned off. Only for the packaged app; source runs aren't registered."""
+    """On launch, register or re-point start at login unless it's turned off."""
     if getattr(sys, "frozen", False) and not os.path.exists(OFF_MARKER):
         try:
             _write_entry()

@@ -1,7 +1,7 @@
 """OTP Watcher: copies sign-in codes from Gmail to your clipboard.
 
-Run with --tray for the menu bar / tray icon (the packaged app always is one),
-and --debug to also log each email's sender and subject and the codes copied.
+--tray: show the tray icon (always on when packaged)
+--debug: also log each email's sender, subject and copied code
 """
 import platform
 import sys
@@ -14,8 +14,7 @@ from watcher import run_watcher
 
 def main():
     if FROZEN and platform.system() == "Windows" and "--uninstall" in sys.argv:
-        # Before logging and the instance lock: both would hold files open
-        # that the uninstall needs to delete.
+        # Before logging and the lock, which hold files the uninstall deletes.
         from system import windows_uninstall
         sys.exit(windows_uninstall.uninstall())
     setup_logging()

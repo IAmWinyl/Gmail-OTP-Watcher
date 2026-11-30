@@ -1,11 +1,9 @@
-"""Run the extractor over recent real mail and report what it pulled out.
+"""Run the extractor over recent real mail and report what it found.
 
 Usage: python tools/eval_otp.py [--days 30]
 
-Covers trash + archive from the last N days plus everything under the OTP
-labels. Raw emails are cached in .eval_cache/ (your actual mail, gitignored) so
-reruns only download new messages. Each run is compared against the previous
-one so the effect of an extractor change is visible at a glance.
+Covers the last N days of trash and archive plus the OTP labels. Mail is cached
+in .eval_cache/, and each run is compared with the previous one.
 """
 import argparse
 import base64
@@ -45,8 +43,7 @@ def list_ids(svc, **kwargs):
 def raw_email(svc, mid):
     path = os.path.join(RAW, mid + ".eml")
     if not os.path.exists(path):
-        # The per-minute quota is shared with the live watcher, so pace the
-        # first download and let the client back off on rate-limit errors.
+        # The per-minute quota is shared with the live watcher, so pace downloads.
         time.sleep(0.25)
         msg = svc.users().messages().get(
             userId="me", id=mid, format="raw").execute(num_retries=7)

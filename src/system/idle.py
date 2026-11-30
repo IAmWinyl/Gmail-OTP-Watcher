@@ -6,8 +6,7 @@ import subprocess
 
 
 def idle_seconds():
-    """Seconds since the last keyboard/mouse input. Supports Windows and macOS;
-    returns 0 on other systems (so they always count as 'active')."""
+    """Seconds since the last keyboard/mouse input; 0 where unsupported."""
     system = platform.system()
     if system == "Windows":
         class LASTINPUTINFO(ctypes.Structure):
@@ -17,8 +16,7 @@ def idle_seconds():
         if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(info)):
             return 0.0
         tick = ctypes.windll.kernel32.GetTickCount() & 0xFFFFFFFF
-        # 32-bit unsigned subtraction handles the ~49.7-day GetTickCount
-        # wraparound, which matters since this machine stays on continuously.
+        # Unsigned 32-bit math survives GetTickCount's 49.7-day wraparound.
         millis = (tick - info.dwTime) & 0xFFFFFFFF
         return millis / 1000.0
     if system == "Darwin":

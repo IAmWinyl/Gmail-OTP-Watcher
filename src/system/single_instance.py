@@ -16,15 +16,13 @@ _lock_file = None     # macOS/POSIX: kept open to hold the flock
 
 
 def _pid_file():
-    """Where the copy holding the lock records its process ID. Always the
-    per-user data folder, so a source run and the app still find each other."""
+    """The running copy's PID, in the data folder so source and app runs share it."""
     os.makedirs(user_data_dir(), exist_ok=True)
     return os.path.join(user_data_dir(), "running.pid")
 
 
 def _running_copy():
-    """PID of the other running OTP Watcher, if it recorded one and that
-    process really is an OTP Watcher (a stale file could name a reused PID)."""
+    """PID of the other running copy, checked by name since a stale PID may be reused."""
     try:
         with open(_pid_file()) as f:
             pid = int(f.read().strip())
@@ -54,9 +52,8 @@ def _stop_copy(pid):
 
 
 def _already_running(try_lock):
-    """Another copy holds the lock. Offer to close it and take over, and
-    otherwise say so out loud: a tray build has no console, so exiting quietly
-    looks identical to never starting."""
+    """Offer to take over from the copy holding the lock, else say so: exiting
+    quietly looks identical to never starting."""
     print("Another instance is already running.")
     if not TRAY:
         sys.exit(0)
@@ -80,8 +77,7 @@ def _already_running(try_lock):
 
 
 def ensure_single_instance():
-    """Make sure only one copy of the watcher runs, so codes don't get copied
-    and chimed twice, then record this copy's PID for the next one to find."""
+    """Only one copy may run (codes would copy twice); records this one's PID."""
     global _lock_file
     if platform.system() == "Windows":
         ERROR_ALREADY_EXISTS = 183
@@ -92,14 +88,12 @@ def ensure_single_instance():
         def try_lock():
             global _mutex_handle
             if _mutex_handle:
-                # Holding a handle keeps the mutex alive, so let go before
-                # checking whether the other copy's is gone.
+                # Our own handle keeps the mutex alive, so release it first.
                 k32.CloseHandle(ctypes.c_void_p(_mutex_handle))
             _mutex_handle = k32.CreateMutexW(None, False, "OTP_Watcher_single_instance_v1")
             return k32.GetLastError() != ERROR_ALREADY_EXISTS
     else:
-        # POSIX: non-blocking flock, auto-released by the OS on exit (no stale
-        # lock). Keep the file object alive in a global.
+        # The OS releases a flock on exit, so it can't go stale.
         import fcntl
         _lock_file = open(os.path.join(app_dir(), "otp_watcher.lock"), "w")
 

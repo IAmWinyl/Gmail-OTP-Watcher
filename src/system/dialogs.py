@@ -54,8 +54,7 @@ if platform.system() == "Windows":
 
 
 def _task_dialog(heading, message, details):
-    """Windows task dialog: big heading, explanation, collapsible details.
-    Returns False if unavailable so the caller can fall back."""
+    """Windows task dialog with collapsible details; False if unavailable."""
     TDF_ALLOW_DIALOG_CANCELLATION = 0x0008
     TDF_EXPAND_FOOTER_AREA = 0x0040
     TDF_SIZE_TO_CONTENT = 0x01000000
@@ -84,8 +83,7 @@ def _task_dialog(heading, message, details):
 
 
 def notify(title, message, details=""):
-    """Visible alert for fatal problems, so a dead watcher is never silent.
-    Blocking dialog rather than a toast: toasts get swallowed by Focus/DND."""
+    """Blocking alert for failures; not a toast, which Focus/DND would swallow."""
     print(f"[NOTIFY] {title}: {message}")
     if details:
         print(f"[NOTIFY] details:\n{details}")
@@ -110,16 +108,13 @@ def notify(title, message, details=""):
 
 
 def _as_str(text):
-    """An AppleScript string literal. json.dumps escapes quotes the same way,
-    but AppleScript can't read its \\uXXXX escapes, so keep non-ASCII as is."""
+    """AppleScript string literal, keeping non-ASCII (it can't read \\uXXXX)."""
     return json.dumps(text, ensure_ascii=False)
 
 
 
 def ask(title, message, yes="OK", no=None):
-    """Blocking question dialog. True if the yes button was pressed. With no
-    second button it's just an acknowledgement. (Windows message boxes can't
-    relabel their buttons, so there it's Yes/No or OK.)"""
+    """Blocking question; True if yes was pressed. Windows can't relabel buttons."""
     try:
         if platform.system() == "Windows":
             MB_OK, MB_YESNO, MB_ICONINFO, MB_SYSTEMMODAL, IDOK, IDYES = 0, 4, 0x40, 0x1000, 1, 6
