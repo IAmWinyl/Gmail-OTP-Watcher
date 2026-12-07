@@ -10,7 +10,6 @@ import glob
 import json
 import os
 import platform
-import plistlib
 import shutil
 import subprocess
 import sys
@@ -64,8 +63,7 @@ def run(*cmd, check=True, quiet=False):
 def find_credentials():
     """The installed or downloaded OAuth client file, or None for the app to ask."""
     candidates = [os.path.join(DATA, "credentials.json"),
-                  os.path.join(HERE, "credentials.json"),
-                  os.path.join(HERE, "dist", "credentials.json")]  # old .exe setup
+                  os.path.join(HERE, "credentials.json")]
     candidates += sorted(glob.glob(os.path.join(HERE, "client_secret_*.json")),
                          key=os.path.getmtime, reverse=True)
     for path in candidates:
@@ -94,19 +92,9 @@ def build():
 
 
 def stop():
-    """Stop any running copy, including launch agents from the old manual setup."""
+    """Stop any running copy."""
     if MAC:
         run("launchctl", "bootout", f"{DOMAIN}/{LABEL}", check=False, quiet=True)
-        for path in glob.glob(os.path.join(AGENTS, "*.plist")):
-            with open(path, "rb") as f:
-                try:
-                    label = plistlib.load(f).get("Label", "")
-                except Exception:
-                    continue
-            if "gmailotpwatcher" in label:
-                print(f"Removing the old launch agent {label}")
-                run("launchctl", "bootout", f"{DOMAIN}/{label}", check=False)
-                os.remove(path)
         for name in (NAME, OLD_NAME):
             run("pkill", "-f", f"{name}.app/Contents/MacOS/", check=False)
     else:
@@ -116,16 +104,15 @@ def stop():
 
 
 def place_secrets(creds):
-    """Copy credentials and any sign-in to the data folder, before the build
-    replaces dist/ (where the old .exe setup kept them)."""
+    """Copy credentials and any sign-in from the project to the data folder."""
     os.makedirs(DATA, exist_ok=True)
     dest = os.path.join(DATA, "credentials.json")
     if creds and os.path.abspath(creds) != os.path.abspath(dest):
         shutil.copy2(creds, dest)
     # Reuse an existing sign-in so there's no browser trip.
-    for token in (os.path.join(HERE, "token.json"), os.path.join(HERE, "dist", "token.json")):
-        if os.path.exists(token) and not os.path.exists(os.path.join(DATA, "token.json")):
-            shutil.copy2(token, os.path.join(DATA, "token.json"))
+    token, dest = os.path.join(HERE, "token.json"), os.path.join(DATA, "token.json")
+    if os.path.exists(token) and not os.path.exists(dest):
+        shutil.copy2(token, dest)
 
 
 def place_app(built):

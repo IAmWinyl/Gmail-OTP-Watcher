@@ -70,8 +70,8 @@ def _already_running(try_lock):
                "Another copy already has the lock, so this one closed and no "
                "second tray icon appeared.\n\n"
                "If you cannot see its icon, the copy holding the lock was "
-               "probably started some other way, like an old manual setup or "
-               "a terminal. Stop that one, then start this app again.")
+               "probably started from a terminal. Stop that one, then start "
+               "this app again.")
     sys.exit(0)
 
 
