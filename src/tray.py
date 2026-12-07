@@ -28,6 +28,7 @@ LOG_PATH = os.path.join(HERE, "otp_watcher.log")
 # state -> (dot color, human label)
 STATES = {
     "starting": ("#d4a017", "Starting..."),
+    "updating": ("#d4a017", "Updating..."),
     "running": ("#2e9e4f", "Watching"),
     "trouble": ("#d13438", "NOT WORKING (retrying)"),
     "stopped": ("#8a8a8a", "Stopped"),
@@ -111,10 +112,13 @@ def run(run_watcher):
     update = {"release": None}
 
     def update_now(release):
+        before = state["name"], state["detail"]
+        on_main(apply_state, "updating", f"Updating to {release['tag_name']}...")
         try:
             updater.apply(release)
         except Exception as e:
             log.error(f"Update failed: {e}")
+            on_main(apply_state, *before)
             notify("Gmail OTP Watcher couldn't update",
                    f"{e}\n\nIt's still running version {updater.VERSION}.")
             return
@@ -222,7 +226,9 @@ def run(run_watcher):
         pystray.MenuItem("Quit", on_quit),
     )
 
-    updater.cleanup()
+    just_updated = updater.cleanup()
+    last = updater.swap_last_version()
+    updated = bool(updater.VERSION) and (just_updated or bool(last and last != updater.VERSION))
     autostart.sync()
     if getattr(sys, "frozen", False) and platform.system() == "Windows":
         try:
@@ -237,16 +243,20 @@ def run(run_watcher):
         if platform.system() == "Darwin":
             return
         time.sleep(2)  # Windows drops a notification sent while the icon is still being added
+        where = "Find it in the system tray (under ^ if it's hidden)."
         try:
-            icon.notify("Running in the background. Find it in the system tray "
-                        "(under ^ if it's hidden).", "Gmail OTP Watcher")
+            if updated:
+                icon.notify(f"Updated to {updater.VERSION} and running. {where}",
+                            "Gmail OTP Watcher")
+            else:
+                icon.notify(f"Running in the background. {where}", "Gmail OTP Watcher")
         except Exception as e:
             log.info(f"Couldn't show the startup notification: {e}")
 
     def setup(icon):
         # Only once the icon shows: on Windows, a state change before that is lost.
         icon.visible = True
-        if not AT_LOGIN:
+        if updated or not AT_LOGIN:
             threading.Thread(target=announce, args=(icon,), daemon=True).start()
         start_worker()
         threading.Thread(target=check_for_updates, daemon=True).start()

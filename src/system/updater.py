@@ -90,7 +90,8 @@ def newer_release():
 
 
 def cleanup():
-    """Windows: remove the .old.exe an update left (it couldn't delete itself)."""
+    """Windows: remove the .old.exe an update left (it couldn't delete itself).
+    True if there was one, i.e. this copy was just updated."""
     if getattr(sys, "frozen", False) and not MAC:
         old = sys.executable[:-4] + ".old.exe"
         if os.path.exists(old):
@@ -98,6 +99,25 @@ def cleanup():
                 os.remove(old)
             except OSError:
                 pass
+            return True
+    return False
+
+
+def swap_last_version():
+    """The version that ran last time, recording this one in its place."""
+    path = os.path.join(app_dir(), "last_version")
+    try:
+        with open(path) as f:
+            last = f.read().strip() or None
+    except OSError:
+        last = None
+    if VERSION:
+        try:
+            with open(path, "w") as f:
+                f.write(VERSION)
+        except OSError:
+            pass
+    return last
 
 
 def apply(release):

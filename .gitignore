@@ -12,8 +12,9 @@ token.json
 # Lock file
 *.lock
 
-# Remembered "no" to an update
+# Remembered "no" to an update, and the last version run
 update_dismissed
+last_version
 
 # Cache files
 *.pyc
