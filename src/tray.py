@@ -21,6 +21,7 @@ LAUNCH_RETRY_SECONDS = (15, 30, 60)
 UPDATE_POLL_SECONDS = 15 * 60
 
 MENU = "menu bar icon's menu" if platform.system() == "Darwin" else "tray icon's menu"
+TITLE = " ".join(filter(None, ["Gmail OTP Watcher", updater.VERSION]))
 HERE = app_dir()
 LOG_PATH = os.path.join(HERE, "otp_watcher.log")
 
@@ -80,14 +81,14 @@ def run(run_watcher):
     worker = {"thread": None}
 
     icon = pystray.Icon("otp_watcher", _icon_image(STATES["starting"][0]),
-                        "Gmail OTP Watcher - Starting...")
+                        TITLE + " - Starting...")
 
     def apply_state(name, detail):
         state["name"], state["detail"] = name, detail
         color, label = STATES.get(name, STATES["stopped"])
         icon.icon = _icon_image(color, alert=(name in ("failed", "trouble")))
         # Windows caps the tooltip near 128 chars, so trim the reason to fit.
-        head = "Gmail OTP Watcher - " + label
+        head = TITLE + " - " + label
         icon.title = head + (chr(10) + _clip(detail, 120 - len(head)) if detail else "")
         icon.update_menu()
 
@@ -194,7 +195,7 @@ def run(run_watcher):
 
     def status_text(_):
         label = STATES.get(state["name"], STATES["stopped"])[1]
-        return "Gmail OTP Watcher: " + label
+        return TITLE + ": " + label
 
     def can_restart(_):
         t = worker["thread"]
