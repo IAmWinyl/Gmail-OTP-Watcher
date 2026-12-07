@@ -29,10 +29,11 @@ walks through these steps with screenshots.
 
 **Download it** from the [latest release](https://github.com/IAmWinyl/Gmail-OTP-Watcher/releases/latest):
 
-- macOS: `OTP-Watcher-macos-arm64.zip` (Apple Silicon) or
-  `OTP-Watcher-macos-x86_64.zip` (Intel). Unzip it, move `Gmail OTP Watcher.app` to
-  Applications and open it. It isn't signed, so the first time macOS blocks it:
-  go to _System Settings > Privacy & Security_ and choose **Open Anyway**.
+- macOS: `OTP-Watcher-macos-arm64.dmg` (Apple Silicon) or
+  `OTP-Watcher-macos-x86_64.dmg` (Intel). Open it, drag `Gmail OTP Watcher` onto
+  Applications, then open it from Applications. It isn't signed, so the first time
+  macOS blocks it: go to _System Settings > Privacy & Security_ and choose
+  **Open Anyway**.
 - Windows: `OTP-Watcher-windows.exe`. Move it somewhere it can stay (it starts
   from there at every login) and run it. If SmartScreen stops it, choose
   **More info > Run anyway**.

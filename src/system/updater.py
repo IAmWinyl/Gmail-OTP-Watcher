@@ -75,7 +75,7 @@ def _parse(tag):
 
 def asset_name():
     if MAC:
-        return f"OTP-Watcher-macos-{platform.machine()}.zip"  # arm64 / x86_64
+        return f"OTP-Watcher-macos-{platform.machine()}.dmg"  # arm64 / x86_64
     return "OTP-Watcher-windows.exe"
 
 
@@ -148,12 +148,17 @@ def apply(release):
     env = {**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}
     if MAC:
         app = os.path.abspath(os.path.join(sys.executable, "..", "..", ".."))
-        subprocess.run(["ditto", "-x", "-k", download, tmp], check=True)
         staged = app + ".new"
         shutil.rmtree(staged, ignore_errors=True)
-        # Stage first so a failure can't leave it half-copied; ditto keeps the signature.
-        bundle = next(n for n in os.listdir(tmp) if n.endswith(".app"))
-        subprocess.run(["ditto", os.path.join(tmp, bundle), staged], check=True)
+        mount = os.path.join(tmp, "mount")
+        subprocess.run(["hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", mount,
+                        download], check=True)
+        try:
+            # Stage first so a failure can't leave it half-copied; ditto keeps the signature.
+            bundle = next(n for n in os.listdir(mount) if n.endswith(".app"))
+            subprocess.run(["ditto", os.path.join(mount, bundle), staged], check=True)
+        finally:
+            subprocess.run(["hdiutil", "detach", mount, "-quiet"])
         os.rename(app, os.path.join(tmp, "previous.app"))
         os.rename(staged, app)
         subprocess.Popen(["/bin/sh", "-c",

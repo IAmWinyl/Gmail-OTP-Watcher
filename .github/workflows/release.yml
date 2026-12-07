@@ -29,7 +29,11 @@ jobs:
       - run: python tools/build.py --release
       - name: Package (macOS)
         if: runner.os == 'macOS'
-        run: ditto -c -k --keepParent "dist/Gmail OTP Watcher.app" "OTP-Watcher-macos-$(uname -m).zip"
+        # A disk image showing the app beside an Applications shortcut to drag it onto.
+        run: |
+          ditto "dist/Gmail OTP Watcher.app" "dmg/Gmail OTP Watcher.app"
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname "Gmail OTP Watcher" -srcfolder dmg -format UDZO "OTP-Watcher-macos-$(uname -m).dmg"
       - name: Package (Windows)
         if: runner.os == 'Windows'
         run: Copy-Item "dist/Gmail OTP Watcher.exe" OTP-Watcher-windows.exe
