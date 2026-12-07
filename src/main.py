@@ -6,13 +6,12 @@
 import sys
 
 from system.logs import setup_logging
-from system.runtime import FROZEN, TRAY, WINDOWS, migrate_data
+from system.runtime import FROZEN, TRAY, WINDOWS
 from system.single_instance import ensure_single_instance
 from watcher import run_watcher
 
 
 def main():
-    migrate_data()  # before anything opens files in the data folder
     if FROZEN and WINDOWS and "--uninstall" in sys.argv:
         # Before logging and the lock, which hold files the uninstall deletes.
         from system import windows_uninstall

@@ -21,25 +21,14 @@ AT_LOGIN = "--at-login" in sys.argv
 
 
 APP_NAME = "Gmail OTP Watcher"
-OLD_APP_NAME = "OTP Watcher"  # the name before the rename
 
 
-def user_data_dir(name=APP_NAME):
+def user_data_dir():
     """Per-user data folder: Application Support on macOS, %LOCALAPPDATA% on Windows."""
     if WINDOWS:
         base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-        return os.path.join(base, name)
-    return os.path.expanduser(f"~/Library/Application Support/{name}")
-
-
-def migrate_data():
-    """Move the data folder over from the old name, keeping the sign-in."""
-    old, new = user_data_dir(OLD_APP_NAME), user_data_dir()
-    if FROZEN and os.path.isdir(old) and not os.path.exists(new):
-        try:
-            os.rename(old, new)
-        except OSError:
-            pass  # in use by an old copy; it signs in again instead
+        return os.path.join(base, APP_NAME)
+    return os.path.expanduser(f"~/Library/Application Support/{APP_NAME}")
 
 
 def app_dir():

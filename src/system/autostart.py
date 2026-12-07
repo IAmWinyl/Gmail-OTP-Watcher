@@ -5,7 +5,7 @@ import plistlib
 import subprocess
 import sys
 
-from system.runtime import APP_NAME, FROZEN, MAC, NO_WINDOW, OLD_APP_NAME, app_dir, ps_quote
+from system.runtime import APP_NAME, FROZEN, MAC, NO_WINDOW, app_dir, ps_quote
 
 LABEL = "com.gmail-otp-watcher"
 
@@ -16,10 +16,8 @@ def _off_marker():
 if MAC:
     ENTRY = os.path.expanduser(f"~/Library/LaunchAgents/{LABEL}.plist")
 else:
-    STARTUP = os.path.join(os.environ.get("APPDATA", ""), "Microsoft", "Windows",
-                           "Start Menu", "Programs", "Startup")
-    ENTRY = os.path.join(STARTUP, APP_NAME + ".lnk")
-    OLD_ENTRY = os.path.join(STARTUP, OLD_APP_NAME + ".lnk")
+    ENTRY = os.path.join(os.environ.get("APPDATA", ""), "Microsoft", "Windows",
+                         "Start Menu", "Programs", "Startup", APP_NAME + ".lnk")
 
 
 def is_on():
@@ -56,8 +54,6 @@ def sync():
         return
     if not os.path.exists(_off_marker()):
         try:
-            if not MAC and os.path.exists(OLD_ENTRY):
-                os.remove(OLD_ENTRY)  # made under the old name
             _write_entry()
         except Exception as e:  # never worth keeping the watcher from starting
             print(f"(couldn't register start at login: {e})")
