@@ -143,14 +143,21 @@ def install():
     built = build()
     place_app(built)
     launch()
-    print(f"\n{NAME} is installed at {APP} and starts at every login.")
+    menu = "menu bar icon" if MAC else "tray icon"
+    print(f"\n{NAME} installed and running.")
+    print(f"It starts automatically at login. To turn this off, click the {menu} "
+          "and uncheck \"Start at login\".\n")
+    print(f"  App:   {APP}")
+    print(f"  Data:  {DATA}")
+    steps = []
     if not os.path.exists(os.path.join(DATA, "credentials.json")):
-        print("It will ask you to choose the client_secret file you downloaded "
-              "from your Google Cloud project.")
+        steps.append("Choose the client_secret file from your Google Cloud project.")
     if not os.path.exists(os.path.join(DATA, "token.json")):
-        print("Your browser will open so you can let it read your Gmail. "
-              "After that, the tray icon turns green.")
-    print(f"Its sign-in and log live in {DATA}")
+        steps.append("Allow Gmail access in the browser window that opens.")
+    if steps:
+        print("\nTo finish setup:")
+        for n, step in enumerate(steps, 1):
+            print(f"  {n}. {step}")
 
 
 def uninstall():
@@ -171,8 +178,7 @@ def uninstall():
             pass
         shutil.rmtree(os.path.dirname(APP), ignore_errors=True)
     shutil.rmtree(DATA, ignore_errors=True)
-    print(f"{NAME} is uninstalled: stopped, removed from login, and its app, "
-          "sign-in and log are deleted.")
+    print(f"{NAME} uninstalled. Removed the app, its login item, sign-in and log.")
 
 
 if __name__ == "__main__":
