@@ -29,10 +29,10 @@ def _check_client_file(path):
         with open(path) as f:
             client = json.load(f)
     except (OSError, ValueError):
-        return "That file isn't a Google client file. Pick the .json you downloaded."
+        return "This isn't a Google client file. Choose the JSON file you downloaded."
     if "installed" not in client:
-        return ("That's not a Desktop app client. Create an OAuth client of type "
-                "Desktop app in your Google Cloud project and download that one.")
+        return ("This client isn't a Desktop app. In your Google Cloud project, create "
+                "an OAuth client of type Desktop app and download it.")
     return None
 
 
@@ -60,12 +60,12 @@ def run():
         return w
 
     label("Set up Gmail OTP Watcher", title_font)
-    label("Two quick steps, then it copies sign-in codes from your Gmail as they "
-          "arrive.", color=GREY, pady=(4, 18))
+    label("After two steps, it copies sign-in codes from your Gmail as they arrive.",
+          color=GREY, pady=(4, 18))
 
     # Step 1: the OAuth client file from your own Google Cloud project.
     label("1. Choose your Google client file", bold)
-    step1_note = label("The client_secret_....json you downloaded from your Google "
+    step1_note = label("The client_secret JSON file you downloaded from your Google "
                        "Cloud project.", color=GREY, pady=(2, 6))
     step1_row = ttk.Frame(frame)
     step1_row.grid(sticky="w", pady=(0, 18))
@@ -80,9 +80,9 @@ def run():
 
     # Step 2: Google's consent screen in the browser.
     label("2. Sign in to Gmail", bold)
-    step2_note = label("Your browser opens so you can let Gmail OTP Watcher read your Gmail. "
-                       "Google warns the app isn't verified, since it's your own "
-                       "project: choose Advanced, then Go to ... (unsafe).",
+    step2_note = label("Your browser will open so you can allow Gmail OTP Watcher to read "
+                       "your Gmail. Because it uses your own Google Cloud project, Google "
+                       "shows an unverified app warning. Choose Advanced, then continue.",
                        color=GREY, pady=(2, 6))
     sign_in = ttk.Button(frame, text="Sign in...", state="disabled")
     sign_in.grid(sticky="w", pady=(0, 18))
@@ -112,13 +112,13 @@ def run():
     def on_sign_in():
         sign_in.configure(state="disabled")
         choose.configure(state="disabled")
-        step2_note.configure(text="Waiting for you to approve in your browser...",
+        step2_note.configure(text="Waiting for approval in your browser...",
                              foreground=GREY)
 
         def work():
             try:
                 watcher.sign_in(creds_path, token_path, open_browser=True, success_message=(
-                    "Gmail OTP Watcher is signed in. You can close this tab and go back "
+                    "Gmail OTP Watcher is signed in. You can close this tab and return "
                     "to the setup window."))
                 results.put(None)
             except Exception as e:
@@ -135,14 +135,14 @@ def run():
             return
         choose.configure(state="normal")
         if error:
-            step2_note.configure(text=f"Sign-in didn't finish: {error}", foreground=RED)
+            step2_note.configure(text=f"Sign-in didn't complete: {error}", foreground=RED)
             sign_in.configure(state="normal")
             return
         step2_note.configure(text="✓ Signed in", foreground=GREEN)
         sign_in.configure(text="Signed in")
         done.configure(state="normal")
-        all_set.configure(text=f"All set. Gmail OTP Watcher lives in your {TRAY_PLACE} from "
-                          "now on, and starts on its own when you log in.")
+        all_set.configure(text=f"Setup is complete. Gmail OTP Watcher runs in the "
+                          f"{TRAY_PLACE} and starts automatically when you log in.")
         root.lift()
 
     def on_done():

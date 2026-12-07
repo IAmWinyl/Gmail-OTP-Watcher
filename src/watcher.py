@@ -91,14 +91,14 @@ def _rate_limited(error):
 
 def _alert_outage(down, reason, limited, details):
     """One dialog per outage, on its own thread so retries carry on behind it."""
-    hint = ("\n\nThe quota is shared by everything using the same Google Cloud "
-            "project, such as tools/eval_emails.py." if limited else "")
+    hint = (" This quota is shared by everything that uses your Google Cloud project."
+            if limited else "")
     threading.Thread(target=notify, daemon=True, args=(
-        "Gmail OTP Watcher can't check Gmail",
-        f"Checking for new mail has failed for {int(down // 60)} minutes, so OTP "
-        f"codes are NOT being copied.\n\nReason: {reason}{hint}\n\n"
-        "It keeps retrying on its own, and the tray icon turns green again once "
-        "it gets through.", details)).start()
+        "Can't connect to Gmail",
+        f"Gmail OTP Watcher hasn't been able to check for new mail for {int(down // 60)} "
+        f"minutes, so codes aren't being copied.\n\nReason: {reason}{hint}\n\n"
+        "It will keep trying and resume automatically once Gmail is reachable.",
+        details)).start()
 
 
 def poll_for_new_emails(creds, state=None):
@@ -150,7 +150,7 @@ def poll_for_new_emails(creds, state=None):
 
             if failing_since is not None:
                 log.info(f"Gmail reachable again after {int(time.time() - failing_since)}s")
-                state("running", "Watching for OTP emails.")
+                state("running", "Watching for new codes.")
                 failing_since, alerted, delay = None, False, 0
             time.sleep(POLL_SECONDS)
 
@@ -168,7 +168,7 @@ def poll_for_new_emails(creds, state=None):
             delay = min(max(delay * 2, 15 if limited else 2), 60)
             reason, details = describe_failure(error)
             if limited:
-                reason = "Gmail's per-minute request quota is used up."
+                reason = "Gmail's per-minute request limit was reached."
             print(f"Can't check Gmail, retrying in {delay}s: {error}")
             if down >= TROUBLE_AFTER:
                 state("trouble", reason)
@@ -222,35 +222,34 @@ def run_watcher(on_state=None):
     token_path, creds_path = paths()
     if FROZEN:
         # The setup window signs in again on the next launch.
-        sign_in_again = "Quit Gmail OTP Watcher from its menu and open it again to sign back in."
+        sign_in_again = "Quit Gmail OTP Watcher from its menu and open it again to sign in."
     else:
-        sign_in_again = "Run src/main.py again to sign back in."
+        sign_in_again = "Run src/main.py again to sign in."
 
     try:
-        state("starting", "Authorizing with Gmail...")
+        state("starting", "Signing in to Gmail...")
         if not os.path.exists(token_path) and (FROZEN or not os.path.exists(creds_path)):
             if FROZEN:
-                failure = ("Gmail OTP Watcher isn't signed in to Gmail",
-                           "Quit Gmail OTP Watcher from its menu and open it again to "
-                           "set it up.", "")
+                failure = ("Sign-in required",
+                           "Gmail OTP Watcher isn't signed in to Gmail. Quit it from its "
+                           "menu and open it again to sign in.", "")
             else:
-                failure = ("Gmail OTP Watcher can't sign in: credentials.json is missing",
-                           "Gmail access needs the OAuth client file from your own "
-                           "Google Cloud project, and it isn't there.\n\n"
-                           f"Put it at:\n{creds_path}\n\n"
-                           "The README's Google API setup section says how to get it. "
-                           "Then restart the watcher.", "")
+                failure = ("credentials.json is missing",
+                           "Signing in to Gmail needs the OAuth client file from your "
+                           f"Google Cloud project. Save it as:\n{creds_path}\n\n"
+                           "See Google API setup in the README for how to get it, then "
+                           "run the watcher again.", "")
             state("failed", "not signed in", failure)
             notify(*failure)
             return EXIT_NEEDS_HUMAN
         creds = get_credentials(token_path, creds_path)
         print("Started Gmail agent, monitoring")
-        state("running", "Watching for OTP emails.")
+        state("running", "Watching for new codes.")
         poll_for_new_emails(creds, state)
         return EXIT_NEEDS_HUMAN
     except KeyboardInterrupt:
         print("\nStopped.")
-        state("stopped", "Stopped by hand.")
+        state("stopped", "Stopped.")
         return EXIT_NEEDS_HUMAN
     except RefreshError as e:
         print(f"Auth failure: {e}")
@@ -260,9 +259,9 @@ def run_watcher(on_state=None):
         except OSError:
             pass
         reason, details = describe_failure(e)
-        failure = ("Gmail OTP Watcher stopped: Gmail sign-in expired",
-                   "Gmail stopped accepting the saved sign-in, so OTP codes are NOT "
-                   f"being copied.\n\nReason: {reason}\n\n{sign_in_again}",
+        failure = ("Gmail sign-in expired",
+                   "Gmail no longer accepts the saved sign-in, so codes aren't being "
+                   f"copied.\n\nReason: {reason}\n\n{sign_in_again}",
                    details)
         state("failed", reason, failure)
         notify(*failure)
@@ -270,11 +269,9 @@ def run_watcher(on_state=None):
     except Exception as e:
         traceback.print_exc()
         reason, details = describe_failure(e)
-        failure = ("Gmail OTP Watcher crashed",
-                   "The watcher stopped unexpectedly, so OTP codes are NOT being "
-                   f"copied.\n\nReason: {reason}\n\n"
-                   "It will not restart on its own. Use the Restart watcher item in "
-                   "the tray menu once the cause is dealt with.",
+        failure = ("Gmail OTP Watcher stopped unexpectedly",
+                   f"Codes aren't being copied.\n\nReason: {reason}\n\n"
+                   "To try again, choose Restart watcher from the Gmail OTP Watcher menu.",
                    details)
         state("failed", reason, failure)
         notify(*failure)

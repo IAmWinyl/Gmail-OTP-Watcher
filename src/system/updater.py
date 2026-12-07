@@ -63,6 +63,11 @@ except ImportError:
     RELEASE = False
 
 
+def number(tag):
+    """A release tag as people read it: v1.1.0 -> 1.1.0."""
+    return (tag or "").lstrip("v")
+
+
 def _parse(tag):
     m = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", tag or "")
     return tuple(int(x) for x in m.groups()) if m else None

@@ -67,11 +67,9 @@ def _already_running(try_lock):
                 return
     elif not pid:
         notify("Gmail OTP Watcher is already running",
-               "Another copy already has the lock, so this one closed and no "
-               "second tray icon appeared.\n\n"
-               "If you cannot see its icon, the copy holding the lock was "
-               "probably started from a terminal. Stop that one, then start "
-               "this app again.")
+               "Another copy is already running, so this one has closed.\n\n"
+               "If you can't find it, it may have been started from a terminal. "
+               "Close that copy and try again.")
     sys.exit(0)
 
 

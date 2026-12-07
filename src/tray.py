@@ -18,17 +18,16 @@ LAUNCH_RETRY_SECONDS = (15, 30, 60)
 # Checks go by the wall clock, since sleep() doesn't count time spent asleep.
 UPDATE_POLL_SECONDS = 15 * 60
 
-MENU = "menu bar icon's menu" if MAC else "tray icon's menu"
-TITLE = " ".join(filter(None, ["Gmail OTP Watcher", updater.VERSION]))
+TITLE = " ".join(filter(None, ["Gmail OTP Watcher", updater.number(updater.VERSION)]))
 
 # state -> (dot color, human label)
 STATES = {
     "starting": ("#d4a017", "Starting..."),
     "updating": ("#d4a017", "Updating..."),
-    "running": ("#2e9e4f", "Watching"),
-    "trouble": ("#d13438", "NOT WORKING (retrying)"),
+    "running": ("#2e9e4f", "Running"),
+    "trouble": ("#d13438", "Reconnecting..."),
     "stopped": ("#8a8a8a", "Stopped"),
-    "failed": ("#d13438", "NOT RUNNING"),
+    "failed": ("#d13438", "Not running"),
 }
 
 
@@ -107,29 +106,32 @@ def run(run_watcher):
 
     def update_now(release):
         before = state["name"], state["detail"]
-        on_main(apply_state, "updating", f"Updating to {release['tag_name']}...")
+        on_main(apply_state, "updating",
+                f"Updating to version {updater.number(release['tag_name'])}...")
         try:
             updater.apply(release)
         except Exception as e:
             log.error(f"Update failed: {e}")
             on_main(apply_state, *before)
-            notify("Gmail OTP Watcher couldn't update",
-                   f"{e}\n\nIt's still running version {updater.VERSION}.")
+            notify("Update failed",
+                   f"Version {updater.number(release['tag_name'])} couldn't be installed. "
+                   f"You're still using version {updater.number(updater.VERSION)}.", str(e))
             return
         on_main(icon.stop)  # the new version starts once this one exits
 
     def offer_update(release, asked_from_menu=False):
         tag = release["tag_name"]
-        current = f"Gmail OTP Watcher {tag} is available. You're using {updater.VERSION}."
+        current = (f"Version {updater.number(tag)} of Gmail OTP Watcher is available. "
+                   f"You have version {updater.number(updater.VERSION)}.")
         if not updater.RELEASE:
             ask("Update available",
                 f"{current}\n\nTo update, pull the latest code and run install.py.")
             updater.dismiss(tag)
         elif asked_from_menu or ask(
                 "Update available",
-                f"{current}\n\nDo you want to install it now? Gmail OTP Watcher will restart "
-                "automatically.\n\nIf you choose not to, you won't be reminded about "
-                f"this version. You can still install it from the {MENU}.",
+                f"{current}\n\nDo you want to install it now? Gmail OTP Watcher will "
+                "restart automatically.\n\nIf you skip it, you won't be asked about this "
+                "version again. You can install it later from the Gmail OTP Watcher menu.",
                 yes="Update", no="Not now"):
             update_now(release)
         else:
@@ -173,7 +175,7 @@ def run(run_watcher):
 
     def update_text(_):
         release = update["release"]
-        return f"Update available: {release['tag_name']}" if release else ""
+        return f"Update to version {updater.number(release['tag_name'])}..." if release else ""
 
     def on_update(_):
         release = update["release"]
@@ -237,13 +239,12 @@ def run(run_watcher):
         if MAC:
             return
         time.sleep(2)  # Windows drops a notification sent while the icon is still being added
-        where = "Find it in the system tray (under ^ if it's hidden)."
+        if updated:
+            message = f"Updated to version {updater.number(updater.VERSION)}."
+        else:
+            message = "Running in the background."
         try:
-            if updated:
-                icon.notify(f"Updated to {updater.VERSION} and running. {where}",
-                            "Gmail OTP Watcher")
-            else:
-                icon.notify(f"Running in the background. {where}", "Gmail OTP Watcher")
+            icon.notify(message, "Gmail OTP Watcher")
         except Exception as e:
             log.info(f"Couldn't show the startup notification: {e}")
 
