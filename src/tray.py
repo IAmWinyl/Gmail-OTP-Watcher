@@ -61,11 +61,9 @@ def _open_log():
     if not os.path.exists(LOG_PATH):
         return  # nothing logged yet (interactive run)
     if platform.system() == "Windows":
-        os.startfile(LOG_PATH)  # noqa: S606 - user-initiated, fixed path
-    elif platform.system() == "Darwin":
-        subprocess.run(["open", LOG_PATH])
+        os.startfile(LOG_PATH)
     else:
-        subprocess.run(["xdg-open", LOG_PATH])
+        subprocess.run(["open", LOG_PATH])
 
 
 def _clip(text, limit):

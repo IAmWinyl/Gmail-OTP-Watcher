@@ -10,27 +10,17 @@ SOUND_FILE = bundled_path("otp_chime.wav")
 
 
 def beep():
-    """Play the distinct OTP chime. Falls back to a system sound if missing."""
-    system = platform.system()
+    """Play the OTP chime without waiting for it, or a system sound if it's missing."""
     have_file = os.path.exists(SOUND_FILE)
     try:
-        if system == "Windows":
-            import winsound  # stdlib, Windows only
+        if platform.system() == "Windows":
+            import winsound
             if have_file:
-                winsound.PlaySound(SOUND_FILE,
-                                   winsound.SND_FILENAME | winsound.SND_ASYNC)
+                winsound.PlaySound(SOUND_FILE, winsound.SND_FILENAME | winsound.SND_ASYNC)
             else:
                 winsound.MessageBeep()
-        elif system == "Darwin":  # MacOS
-            sound = SOUND_FILE if have_file else "/System/Library/Sounds/Glass.aiff"
-            subprocess.run(["afplay", sound])
-        else:  # Linux/other
-            if have_file:
-                # Try ALSA, fall back to PulseAudio
-                if subprocess.run(["aplay", "-q", SOUND_FILE],
-                                  stderr=subprocess.DEVNULL).returncode != 0:
-                    subprocess.run(["paplay", SOUND_FILE], stderr=subprocess.DEVNULL)
-            else:
-                print("\a", end="", flush=True)  # terminal bell
+        else:
+            subprocess.Popen(["afplay", SOUND_FILE if have_file
+                              else "/System/Library/Sounds/Glass.aiff"])
     except Exception as e:
         print(f"(beep failed: {e})")
