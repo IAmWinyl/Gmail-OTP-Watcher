@@ -231,12 +231,12 @@ def run(run_watcher):
 
     def announce(icon):
         # Otherwise opening it seems to do nothing: Windows hides new tray icons.
+        # Not on macOS, where the icon shows anyway and osascript would label it Script Editor.
         if platform.system() == "Darwin":
-            where = "menu bar"
-        else:
-            where = "system tray (under ^ if it's hidden)"
+            return
         try:
-            icon.notify(f"Running in the background. Find it in the {where}.", "OTP Watcher")
+            icon.notify("Running in the background. Find it in the system tray "
+                        "(under ^ if it's hidden).", "OTP Watcher")
         except Exception as e:
             log.info(f"Couldn't show the startup notification: {e}")
 
