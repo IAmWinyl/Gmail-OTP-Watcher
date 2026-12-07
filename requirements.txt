@@ -3,3 +3,4 @@ google-auth-oauthlib
 pyperclip
 pystray
 Pillow
+pyobjc-framework-UserNotifications; sys_platform == "darwin"

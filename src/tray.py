@@ -233,26 +233,37 @@ def run(run_watcher):
         except Exception as e:
             log.info(f"Couldn't add to Installed apps: {e}")
 
-    def announce(icon):
-        # Otherwise opening it seems to do nothing: Windows hides new tray icons.
-        # Not on macOS, where the icon shows anyway and osascript would label it Script Editor.
-        if MAC:
-            return
+    def show_notification(message):
+        try:
+            if WINDOWS:
+                icon.notify(message, "Gmail OTP Watcher")
+            elif FROZEN:  # macOS needs the app bundle to send one
+                from system import macos
+                macos.notify("Gmail OTP Watcher", message)
+        except Exception as e:
+            log.info(f"Couldn't show a notification: {e}")
+
+    def announce():
+        # Otherwise opening it seems to do nothing.
         time.sleep(2)  # Windows drops a notification sent while the icon is still being added
         if updated:
-            message = f"Updated to version {updater.number(updater.VERSION)}."
+            show_notification(f"Updated to version {updater.number(updater.VERSION)}.")
         else:
-            message = "Running in the background."
+            show_notification("Running in the background.")
+
+    if MAC and FROZEN:
+        # macOS doesn't start a second copy when it's opened again; it tells this one.
         try:
-            icon.notify(message, "Gmail OTP Watcher")
+            from system import macos
+            macos.setup(on_reopen=lambda: show_notification("Already running."))
         except Exception as e:
-            log.info(f"Couldn't show the startup notification: {e}")
+            log.info(f"Couldn't set up macOS notifications: {e}")
 
     def setup(icon):
         # Only once the icon shows: on Windows, a state change before that is lost.
         icon.visible = True
         if updated or not AT_LOGIN:
-            threading.Thread(target=announce, args=(icon,), daemon=True).start()
+            threading.Thread(target=announce, daemon=True).start()
         start_worker()
         threading.Thread(target=check_for_updates, daemon=True).start()
 
