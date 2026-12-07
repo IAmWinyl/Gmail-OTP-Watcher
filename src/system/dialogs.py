@@ -112,7 +112,6 @@ def _as_str(text):
     return json.dumps(text, ensure_ascii=False)
 
 
-
 def ask(title, message, yes="OK", no=None):
     """Blocking question; True if yes was pressed. Windows can't relabel buttons."""
     try:

@@ -47,16 +47,14 @@ def setup_logging():
             log.addHandler(logging.StreamHandler(sys.stdout))
         return
     log_path = os.path.join(app_dir(), "otp_watcher.log")
-
-    logger = log
-    if not logger.handlers:  # avoid duplicate handlers if called twice
+    if not log.handlers:  # avoid duplicate handlers if called twice
         # 1 MB per file, 3 old files kept -> at most ~4 MB on disk, ever.
         handler = RotatingFileHandler(
             log_path, maxBytes=1_000_000, backupCount=3, encoding="utf-8")
         handler.setFormatter(
             logging.Formatter("%(asctime)s %(message)s", "%Y-%m-%d %H:%M:%S"))
-        logger.addHandler(handler)
+        log.addHandler(handler)
 
-    sys.stdout = _StreamToLogger(logger, logging.INFO)
-    sys.stderr = _StreamToLogger(logger, logging.ERROR)
+    sys.stdout = _StreamToLogger(log, logging.INFO)
+    sys.stderr = _StreamToLogger(log, logging.ERROR)
     print("--- watcher started ---")
