@@ -29,7 +29,7 @@ def _write_entry():
     if MAC:
         agent = {
             "Label": LABEL,
-            "ProgramArguments": [sys.executable],
+            "ProgramArguments": [sys.executable, "--at-login"],
             "RunAtLoad": True,
             "LimitLoadToSessionType": "Aqua",
         }
@@ -44,7 +44,7 @@ def _write_entry():
     else:
         q = lambda s: s.replace("'", "''")
         ps = (f"$s = (New-Object -ComObject WScript.Shell).CreateShortcut('{q(ENTRY)}'); "
-              f"$s.TargetPath = '{q(sys.executable)}'; "
+              f"$s.TargetPath = '{q(sys.executable)}'; $s.Arguments = '--at-login'; "
               f"$s.WorkingDirectory = '{q(os.path.dirname(sys.executable))}'; $s.Save()")
         subprocess.run(["powershell", "-NoProfile", "-Command", ps],
                        check=True, creationflags=NO_WINDOW)

@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw
 from system import autostart, updater
 from system.dialogs import ask, notify
 from system.logs import log
-from system.runtime import app_dir
+from system.runtime import AT_LOGIN, app_dir
 
 UPDATE_CHECK_SECONDS = 24 * 3600
 # Only the launch check asks; it retries while the network comes up after login.
@@ -229,9 +229,22 @@ def run(run_watcher):
         except Exception as e:
             log.info(f"Couldn't add to Installed apps: {e}")
 
+    def announce(icon):
+        # Otherwise opening it seems to do nothing: Windows hides new tray icons.
+        if platform.system() == "Darwin":
+            where = "menu bar"
+        else:
+            where = "system tray (under ^ if it's hidden)"
+        try:
+            icon.notify(f"Running in the background. Find it in the {where}.", "OTP Watcher")
+        except Exception as e:
+            log.info(f"Couldn't show the startup notification: {e}")
+
     def setup(icon):
         # Only once the icon shows: on Windows, a state change before that is lost.
         icon.visible = True
+        if not AT_LOGIN:
+            announce(icon)
         start_worker()
         threading.Thread(target=check_for_updates, daemon=True).start()
 

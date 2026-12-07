@@ -13,6 +13,8 @@ NO_WINDOW = 0x08000000
 FROZEN = getattr(sys, "frozen", False)
 # The packaged app is always a tray app, so there are no flags to remember.
 TRAY = "--tray" in sys.argv or FROZEN
+# Set by the start-at-login entry, so a login start stays quiet.
+AT_LOGIN = "--at-login" in sys.argv
 
 
 APP_NAME = "OTP Watcher"
