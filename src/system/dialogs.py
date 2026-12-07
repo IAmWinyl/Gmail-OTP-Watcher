@@ -66,7 +66,7 @@ def _task_dialog(heading, message, details):
     cfg.dwFlags = (TDF_ALLOW_DIALOG_CANCELLATION | TDF_SIZE_TO_CONTENT
                    | (TDF_EXPAND_FOOTER_AREA if details else 0))
     cfg.dwCommonButtons = TDCBF_OK_BUTTON
-    cfg.pszWindowTitle = "OTP Watcher"
+    cfg.pszWindowTitle = "Gmail OTP Watcher"
     cfg.pszMainIcon = TD_ERROR_ICON
     cfg.pszMainInstruction = heading
     cfg.pszContent = message

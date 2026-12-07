@@ -1,4 +1,4 @@
-"""Build OTP Watcher, install it, and start it now and at every login.
+"""Build Gmail OTP Watcher, install it, and start it now and at every login.
 Rerun it after pulling new code to update.
 
 Usage:
@@ -17,7 +17,8 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-NAME = "OTP Watcher"
+NAME = "Gmail OTP Watcher"
+OLD_NAME = "OTP Watcher"  # the name before the rename
 LABEL = "com.gmail-otp-watcher"
 SYSTEM = platform.system()
 MAC = SYSTEM == "Darwin"
@@ -27,21 +28,30 @@ VENV = os.path.join(HERE, ".venv")
 VENV_PY = (os.path.join(VENV, "Scripts", "python.exe") if WINDOWS
            else os.path.join(VENV, "bin", "python3"))
 
+
+def locations(name):
+    """(app, data folder, Windows login shortcut) for an app called name."""
+    if MAC:
+        # Admins get the main Applications folder, others the one in their home folder.
+        apps = ("/Applications" if os.access("/Applications", os.W_OK)
+                else os.path.expanduser("~/Applications"))
+        return (f"{apps}/{name}.app",
+                os.path.expanduser(f"~/Library/Application Support/{name}"), None)
+    local = os.environ["LOCALAPPDATA"]
+    return (os.path.join(local, "Programs", name, name + ".exe"),
+            os.path.join(local, name),
+            os.path.join(os.environ["APPDATA"], "Microsoft", "Windows", "Start Menu",
+                         "Programs", "Startup", name + ".lnk"))
+
+
+if not (MAC or WINDOWS):
+    sys.exit("Only macOS and Windows are supported.")
+APP, DATA, SHORTCUT = locations(NAME)
+OLD_APP, OLD_DATA, OLD_SHORTCUT = locations(OLD_NAME)
 if MAC:
-    # Admins get the main Applications folder, others the one in their home folder.
-    APP = (f"/Applications/{NAME}.app" if os.access("/Applications", os.W_OK)
-           else os.path.expanduser(f"~/Applications/{NAME}.app"))
-    DATA = os.path.expanduser(f"~/Library/Application Support/{NAME}")
     AGENTS = os.path.expanduser("~/Library/LaunchAgents")
     AGENT = os.path.join(AGENTS, LABEL + ".plist")
     DOMAIN = f"gui/{os.getuid()}"
-elif WINDOWS:
-    APP = os.path.join(os.environ["LOCALAPPDATA"], "Programs", NAME, NAME + ".exe")
-    DATA = os.path.join(os.environ["LOCALAPPDATA"], NAME)
-    SHORTCUT = os.path.join(os.environ["APPDATA"], "Microsoft", "Windows", "Start Menu",
-                            "Programs", "Startup", NAME + ".lnk")
-else:
-    sys.exit("Only macOS and Windows are supported.")
 
 README_SETUP = "the 'Google API setup' section of README.md"
 
@@ -97,9 +107,11 @@ def stop():
                 print(f"Removing the old launch agent {label}")
                 run("launchctl", "bootout", f"{DOMAIN}/{label}", check=False)
                 os.remove(path)
-        run("pkill", "-f", f"{NAME}.app/Contents/MacOS/", check=False)
+        for name in (NAME, OLD_NAME):
+            run("pkill", "-f", f"{name}.app/Contents/MacOS/", check=False)
     else:
-        run("taskkill", "/IM", NAME + ".exe", "/F", check=False, quiet=True)
+        for name in (NAME, OLD_NAME):
+            run("taskkill", "/IM", name + ".exe", "/F", check=False, quiet=True)
         time.sleep(1)  # let Windows release the .exe before it's replaced
 
 
@@ -135,13 +147,26 @@ def launch():
         os.startfile(APP)
 
 
+def remove_old_install():
+    """Remove what an install under the old name left, keeping its data."""
+    if MAC:
+        shutil.rmtree(OLD_APP, ignore_errors=True)
+    else:
+        shutil.rmtree(os.path.dirname(OLD_APP), ignore_errors=True)
+        if os.path.exists(OLD_SHORTCUT):
+            os.remove(OLD_SHORTCUT)
+
+
 def install():
-    place_secrets(find_credentials())
     # A copy running from dist/ would block the build from replacing it.
     print("Stopping any running copy...")
     stop()
+    if os.path.isdir(OLD_DATA) and not os.path.exists(DATA):
+        os.rename(OLD_DATA, DATA)  # keeps the sign-in from the old name
+    place_secrets(find_credentials())
     built = build()
     place_app(built)
+    remove_old_install()
     launch()
     menu = "menu bar icon" if MAC else "tray icon"
     print(f"\n{NAME} installed and running.")
@@ -177,12 +202,14 @@ def uninstall():
         except FileNotFoundError:
             pass
         shutil.rmtree(os.path.dirname(APP), ignore_errors=True)
+    remove_old_install()
     shutil.rmtree(DATA, ignore_errors=True)
+    shutil.rmtree(OLD_DATA, ignore_errors=True)
     print(f"{NAME} uninstalled. Removed the app, its login item, sign-in and log.")
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description="Install or remove OTP Watcher.")
+    ap = argparse.ArgumentParser(description="Install or remove Gmail OTP Watcher.")
     ap.add_argument("--uninstall", action="store_true")
     args = ap.parse_args()
     uninstall() if args.uninstall else install()

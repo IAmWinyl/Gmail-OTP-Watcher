@@ -10,7 +10,7 @@ import tempfile
 
 import requests
 
-from system.runtime import APP_NAME, NO_WINDOW, app_dir
+from system.runtime import NO_WINDOW, app_dir
 
 MAC = platform.system() == "Darwin"
 
@@ -123,7 +123,8 @@ def apply(release):
         staged = app + ".new"
         shutil.rmtree(staged, ignore_errors=True)
         # Stage first so a failure can't leave it half-copied; ditto keeps the signature.
-        subprocess.run(["ditto", os.path.join(tmp, APP_NAME + ".app"), staged], check=True)
+        bundle = next(n for n in os.listdir(tmp) if n.endswith(".app"))
+        subprocess.run(["ditto", os.path.join(tmp, bundle), staged], check=True)
         os.rename(app, os.path.join(tmp, "previous.app"))
         os.rename(staged, app)
         subprocess.Popen(["/bin/sh", "-c",

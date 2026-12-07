@@ -6,7 +6,7 @@ import plistlib
 import subprocess
 import sys
 
-from system.runtime import APP_NAME, NO_WINDOW, app_dir
+from system.runtime import APP_NAME, NO_WINDOW, OLD_APP_NAME, app_dir
 
 LABEL = "com.gmail-otp-watcher"
 MAC = platform.system() == "Darwin"
@@ -17,8 +17,10 @@ OFF_MARKER = os.path.join(app_dir(), "start-at-login-off")
 if MAC:
     ENTRY = os.path.expanduser(f"~/Library/LaunchAgents/{LABEL}.plist")
 else:
-    ENTRY = os.path.join(os.environ.get("APPDATA", ""), "Microsoft", "Windows",
-                         "Start Menu", "Programs", "Startup", APP_NAME + ".lnk")
+    STARTUP = os.path.join(os.environ.get("APPDATA", ""), "Microsoft", "Windows",
+                           "Start Menu", "Programs", "Startup")
+    ENTRY = os.path.join(STARTUP, APP_NAME + ".lnk")
+    OLD_ENTRY = os.path.join(STARTUP, OLD_APP_NAME + ".lnk")
 
 
 def is_on():
@@ -52,8 +54,12 @@ def _write_entry():
 
 def sync():
     """On launch, register or re-point start at login unless it's turned off."""
-    if getattr(sys, "frozen", False) and not os.path.exists(OFF_MARKER):
+    if not getattr(sys, "frozen", False):
+        return
+    if not os.path.exists(OFF_MARKER):
         try:
+            if not MAC and os.path.exists(OLD_ENTRY):
+                os.remove(OLD_ENTRY)  # made under the old name
             _write_entry()
         except Exception as e:  # never worth keeping the watcher from starting
             print(f"(couldn't register start at login: {e})")

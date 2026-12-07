@@ -80,14 +80,14 @@ def run(run_watcher):
     worker = {"thread": None}
 
     icon = pystray.Icon("otp_watcher", _icon_image(STATES["starting"][0]),
-                        "OTP Watcher - Starting...")
+                        "Gmail OTP Watcher - Starting...")
 
     def apply_state(name, detail):
         state["name"], state["detail"] = name, detail
         color, label = STATES.get(name, STATES["stopped"])
         icon.icon = _icon_image(color, alert=(name in ("failed", "trouble")))
         # Windows caps the tooltip near 128 chars, so trim the reason to fit.
-        head = "OTP Watcher - " + label
+        head = "Gmail OTP Watcher - " + label
         icon.title = head + (chr(10) + _clip(detail, 120 - len(head)) if detail else "")
         icon.update_menu()
 
@@ -114,21 +114,21 @@ def run(run_watcher):
             updater.apply(release)
         except Exception as e:
             log.error(f"Update failed: {e}")
-            notify("OTP Watcher couldn't update",
+            notify("Gmail OTP Watcher couldn't update",
                    f"{e}\n\nIt's still running version {updater.VERSION}.")
             return
         on_main(icon.stop)  # the new version starts once this one exits
 
     def offer_update(release, asked_from_menu=False):
         tag = release["tag_name"]
-        current = f"OTP Watcher {tag} is available. You're using {updater.VERSION}."
+        current = f"Gmail OTP Watcher {tag} is available. You're using {updater.VERSION}."
         if not updater.RELEASE:
             ask("Update available",
                 f"{current}\n\nTo update, pull the latest code and run install.py.")
             updater.dismiss(tag)
         elif asked_from_menu or ask(
                 "Update available",
-                f"{current}\n\nDo you want to install it now? OTP Watcher will restart "
+                f"{current}\n\nDo you want to install it now? Gmail OTP Watcher will restart "
                 "automatically.\n\nIf you choose not to, you won't be reminded about "
                 f"this version. You can still install it from the {MENU}.",
                 yes="Update", no="Not now"):
@@ -194,7 +194,7 @@ def run(run_watcher):
 
     def status_text(_):
         label = STATES.get(state["name"], STATES["stopped"])[1]
-        return "OTP Watcher: " + label
+        return "Gmail OTP Watcher: " + label
 
     def can_restart(_):
         t = worker["thread"]
@@ -238,7 +238,7 @@ def run(run_watcher):
         time.sleep(2)  # Windows drops a notification sent while the icon is still being added
         try:
             icon.notify("Running in the background. Find it in the system tray "
-                        "(under ^ if it's hidden).", "OTP Watcher")
+                        "(under ^ if it's hidden).", "Gmail OTP Watcher")
         except Exception as e:
             log.info(f"Couldn't show the startup notification: {e}")
 

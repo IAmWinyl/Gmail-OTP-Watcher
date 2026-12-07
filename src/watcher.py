@@ -95,7 +95,7 @@ def _alert_outage(down, reason, limited, details):
     hint = ("\n\nThe quota is shared by everything using the same Google Cloud "
             "project, such as tools/eval_emails.py." if limited else "")
     threading.Thread(target=notify, daemon=True, args=(
-        "OTP Watcher can't check Gmail",
+        "Gmail OTP Watcher can't check Gmail",
         f"Checking for new mail has failed for {int(down // 60)} minutes, so OTP "
         f"codes are NOT being copied.\n\nReason: {reason}{hint}\n\n"
         "It keeps retrying on its own, and the tray icon turns green again once "
@@ -223,7 +223,7 @@ def run_watcher(on_state=None):
     token_path, creds_path = paths()
     if FROZEN:
         # The setup window signs in again on the next launch.
-        sign_in_again = "Quit OTP Watcher from its menu and open it again to sign back in."
+        sign_in_again = "Quit Gmail OTP Watcher from its menu and open it again to sign back in."
     else:
         sign_in_again = "Run src/main.py again to sign back in."
 
@@ -231,11 +231,11 @@ def run_watcher(on_state=None):
         state("starting", "Authorizing with Gmail...")
         if not os.path.exists(token_path) and (FROZEN or not os.path.exists(creds_path)):
             if FROZEN:
-                failure = ("OTP Watcher isn't signed in to Gmail",
-                           "Quit OTP Watcher from its menu and open it again to "
+                failure = ("Gmail OTP Watcher isn't signed in to Gmail",
+                           "Quit Gmail OTP Watcher from its menu and open it again to "
                            "set it up.", "")
             else:
-                failure = ("OTP Watcher can't sign in: credentials.json is missing",
+                failure = ("Gmail OTP Watcher can't sign in: credentials.json is missing",
                            "Gmail access needs the OAuth client file from your own "
                            "Google Cloud project, and it isn't there.\n\n"
                            f"Put it at:\n{creds_path}\n\n"
@@ -261,7 +261,7 @@ def run_watcher(on_state=None):
         except OSError:
             pass
         reason, details = describe_failure(e)
-        failure = ("OTP Watcher stopped: Gmail sign-in expired",
+        failure = ("Gmail OTP Watcher stopped: Gmail sign-in expired",
                    "Gmail stopped accepting the saved sign-in, so OTP codes are NOT "
                    f"being copied.\n\nReason: {reason}\n\n{sign_in_again}",
                    details)
@@ -271,7 +271,7 @@ def run_watcher(on_state=None):
     except Exception as e:
         traceback.print_exc()
         reason, details = describe_failure(e)
-        failure = ("OTP Watcher crashed",
+        failure = ("Gmail OTP Watcher crashed",
                    "The watcher stopped unexpectedly, so OTP codes are NOT being "
                    f"copied.\n\nReason: {reason}\n\n"
                    "It will not restart on its own. Use the Restart watcher item in "

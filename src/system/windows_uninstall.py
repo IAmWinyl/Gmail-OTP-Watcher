@@ -39,7 +39,7 @@ def unregister():
 
 def uninstall():
     """Stop the app and remove its login entry, Installed apps entry, data and .exe."""
-    if not ask(APP_NAME, "Uninstall OTP Watcher? This removes the app, its Gmail "
+    if not ask(APP_NAME, "Uninstall Gmail OTP Watcher? This removes the app, its Gmail "
                "sign-in and its log.", yes="Uninstall", no="Cancel"):
         return 1
     exe, me = sys.executable, os.getpid()

@@ -43,7 +43,7 @@ def run():
     results = queue.Queue()  # sign-in thread -> Tk thread
 
     root = tk.Tk()
-    root.title("OTP Watcher Setup")
+    root.title("Gmail OTP Watcher Setup")
     root.resizable(False, False)
     base = ttk.Style().lookup("TLabel", "font") or "TkDefaultFont"
     bold = tkfont.Font(font=base)
@@ -59,7 +59,7 @@ def run():
         w.grid(sticky="w", pady=pady)
         return w
 
-    label("Set up OTP Watcher", title_font)
+    label("Set up Gmail OTP Watcher", title_font)
     label("Two quick steps, then it copies sign-in codes from your Gmail as they "
           "arrive.", color=GREY, pady=(4, 18))
 
@@ -80,7 +80,7 @@ def run():
 
     # Step 2: Google's consent screen in the browser.
     label("2. Sign in to Gmail", bold)
-    step2_note = label("Your browser opens so you can let OTP Watcher read your Gmail. "
+    step2_note = label("Your browser opens so you can let Gmail OTP Watcher read your Gmail. "
                        "Google warns the app isn't verified, since it's your own "
                        "project: choose Advanced, then Go to ... (unsafe).",
                        color=GREY, pady=(2, 6))
@@ -118,7 +118,7 @@ def run():
         def work():
             try:
                 watcher.sign_in(creds_path, token_path, open_browser=True, success_message=(
-                    "OTP Watcher is signed in. You can close this tab and go back "
+                    "Gmail OTP Watcher is signed in. You can close this tab and go back "
                     "to the setup window."))
                 results.put(None)
             except Exception as e:
@@ -141,7 +141,7 @@ def run():
         step2_note.configure(text="✓ Signed in", foreground=GREEN)
         sign_in.configure(text="Signed in")
         done.configure(state="normal")
-        all_set.configure(text=f"All set. OTP Watcher lives in your {TRAY_PLACE} from "
+        all_set.configure(text=f"All set. Gmail OTP Watcher lives in your {TRAY_PLACE} from "
                           "now on, and starts on its own when you log in.")
         root.lift()
 

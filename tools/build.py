@@ -12,7 +12,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
 BUILD = os.path.join(ROOT, "build")
-NAME = "OTP Watcher"
+NAME = "Gmail OTP Watcher"
 BUNDLE_ID = "com.gmail-otp-watcher"
 MAC = platform.system() == "Darwin"
 
@@ -55,6 +55,22 @@ def write_version(release):
     with open(path, "w") as f:
         f.write(f"VERSION = {version!r}\nREPO = {repo!r}\nRELEASE = {release!r}\n")
     print(f"Version {version or '(untagged)'} from {repo or '(no GitHub remote)'}")
+    return path, version
+
+
+def write_exe_info(version):
+    """Windows version resource: its description is the name notifications show."""
+    nums = tuple(int(n) for n in (version or "v0.0.0").lstrip("v").split(".")) + (0,)
+    text = ".".join(str(n) for n in nums)
+    strings = {"FileDescription": NAME, "ProductName": NAME,
+               "FileVersion": text, "ProductVersion": text,
+               "OriginalFilename": NAME + ".exe"}
+    table = ", ".join(f"StringStruct({k!r}, {v!r})" for k, v in strings.items())
+    path = os.path.join(BUILD, "exe_info.txt")
+    with open(path, "w") as f:
+        f.write(f"VSVersionInfo(ffi=FixedFileInfo(filevers={nums}, prodvers={nums}), "
+                f"kids=[StringFileInfo([StringTable('040904B0', [{table}])]), "
+                "VarFileInfo([VarStruct('Translation', [1033, 1200])])])")
     return path
 
 
@@ -72,7 +88,7 @@ def main():
     require_tk()
     release = "--release" in sys.argv
     icon = make_icon()
-    version_file = write_version(release)
+    version_file, version = write_version(release)
     cmd = [
         sys.executable, "-m", "PyInstaller",
         "--noconfirm", "--clean", "--log-level", "ERROR",
@@ -91,7 +107,7 @@ def main():
                 "--hidden-import", "pystray._darwin"]
     else:
         # One .exe to copy around (PyInstaller is dropping onefile for .app).
-        cmd += ["--onefile",
+        cmd += ["--onefile", "--version-file", write_exe_info(version),
                 "--hidden-import", "pystray._win32",
                 "--hidden-import", "PIL._tkinter_finder"]
     cmd.append(os.path.join(SRC, "main.py"))

@@ -58,8 +58,8 @@ def _already_running(try_lock):
     if not TRAY:
         sys.exit(0)
     pid = _running_copy()
-    if pid and ask("OTP Watcher is already running",
-                   "Another copy of OTP Watcher is already running. Close it "
+    if pid and ask("Gmail OTP Watcher is already running",
+                   "Another copy of Gmail OTP Watcher is already running. Close it "
                    "and use this one instead?", yes="Use this one", no="Cancel"):
         _stop_copy(pid)
         for _ in range(50):  # up to ~10s for it to exit and free the lock
@@ -67,7 +67,7 @@ def _already_running(try_lock):
             if try_lock():
                 return
     elif not pid:
-        notify("OTP Watcher is already running",
+        notify("Gmail OTP Watcher is already running",
                "Another copy already has the lock, so this one closed and no "
                "second tray icon appeared." + chr(10) + chr(10) +
                "If you cannot see its icon, the copy holding the lock was "
