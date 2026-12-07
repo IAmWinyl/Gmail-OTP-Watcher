@@ -1,14 +1,14 @@
 """How long since you last used the keyboard or mouse."""
 import ctypes
-import platform
 import re
 import subprocess
+
+from system.runtime import MAC, WINDOWS
 
 
 def idle_seconds():
     """Seconds since the last keyboard/mouse input; 0 where unsupported."""
-    system = platform.system()
-    if system == "Windows":
+    if WINDOWS:
         class LASTINPUTINFO(ctypes.Structure):
             _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
         info = LASTINPUTINFO()
@@ -19,7 +19,7 @@ def idle_seconds():
         # Unsigned 32-bit math survives GetTickCount's 49.7-day wraparound.
         millis = (tick - info.dwTime) & 0xFFFFFFFF
         return millis / 1000.0
-    if system == "Darwin":
+    if MAC:
         # HIDIdleTime = nanoseconds since the last HID (keyboard/mouse) event.
         try:
             out = subprocess.run(

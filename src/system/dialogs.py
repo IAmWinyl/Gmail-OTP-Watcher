@@ -1,13 +1,14 @@
 """Native dialogs: failure alerts and yes/no questions."""
 import ctypes
 import json
-import platform
 import re
 import subprocess
 import traceback
 
+from system.runtime import MAC, WINDOWS
 
-if platform.system() == "Windows":
+
+if WINDOWS:
     class _TASKDIALOGCONFIG(ctypes.Structure):
         """TASKDIALOGCONFIG from commctrl.h (byte-packed via pshpack1.h)."""
         _pack_ = 1
@@ -88,8 +89,7 @@ def notify(title, message, details=""):
     if details:
         print(f"[NOTIFY] details:\n{details}")
     try:
-        system = platform.system()
-        if system == "Windows":
+        if WINDOWS:
             if _task_dialog(title, message, details):
                 return
             # Pre-Vista comctl32 or a malformed dialog: plain message box.
@@ -97,7 +97,7 @@ def notify(title, message, details=""):
             MB_ICONWARNING, MB_SYSTEMMODAL = 0x30, 0x1000
             ctypes.windll.user32.MessageBoxW(
                 None, body, title, MB_ICONWARNING | MB_SYSTEMMODAL)
-        elif system == "Darwin":
+        elif MAC:
             body = message + (f"\n\n{details}" if details else "")
             subprocess.run(
                 ["osascript", "-e",
@@ -115,11 +115,11 @@ def _as_str(text):
 def ask(title, message, yes="OK", no=None):
     """Blocking question; True if yes was pressed. Windows can't relabel buttons."""
     try:
-        if platform.system() == "Windows":
+        if WINDOWS:
             MB_OK, MB_YESNO, MB_ICONINFO, MB_SYSTEMMODAL, IDOK, IDYES = 0, 4, 0x40, 0x1000, 1, 6
             style = (MB_YESNO if no else MB_OK) | MB_ICONINFO | MB_SYSTEMMODAL
             return ctypes.windll.user32.MessageBoxW(None, message, title, style) in (IDOK, IDYES)
-        if platform.system() == "Darwin":
+        if MAC:
             buttons = [no, yes] if no else [yes]
             script = (f"display dialog {_as_str(message)} with title {_as_str(title)} "
                       f"buttons {{{', '.join(_as_str(b) for b in buttons)}}} "

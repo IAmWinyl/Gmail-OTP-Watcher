@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 from system.dialogs import ask
-from system.runtime import APP_NAME, NO_WINDOW, app_dir
+from system.runtime import APP_NAME, NO_WINDOW, app_dir, ps_quote
 from system import autostart, updater
 
 KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\OTPWatcher"
@@ -50,10 +50,9 @@ def uninstall():
     unregister()
     shutil.rmtree(app_dir(), ignore_errors=True)  # sign-in, credentials, log
     # A running .exe can't delete itself, so a helper does once this one exits.
-    q = lambda s: s.replace("'", "''")
     subprocess.Popen(["powershell", "-NoProfile", "-Command",
                       f"Wait-Process -Id {me} -ErrorAction SilentlyContinue; "
-                      f"Remove-Item -LiteralPath '{q(exe)}', '{q(exe[:-4] + '.old.exe')}' "
+                      f"Remove-Item -LiteralPath {ps_quote(exe)}, {ps_quote(updater.old_exe(exe))} "
                       f"-Force -ErrorAction SilentlyContinue"],
                      creationflags=NO_WINDOW)
     return 0

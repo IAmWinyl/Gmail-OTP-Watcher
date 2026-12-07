@@ -1,9 +1,8 @@
 """Playing the "code copied" chime."""
 import os
-import platform
 import subprocess
 
-from system.runtime import bundled_path
+from system.runtime import WINDOWS, bundled_path
 
 
 SOUND_FILE = bundled_path("otp_chime.wav")
@@ -13,7 +12,7 @@ def beep():
     """Play the OTP chime without waiting for it, or a system sound if it's missing."""
     have_file = os.path.exists(SOUND_FILE)
     try:
-        if platform.system() == "Windows":
+        if WINDOWS:
             import winsound
             if have_file:
                 winsound.PlaySound(SOUND_FILE, winsound.SND_FILENAME | winsound.SND_ASYNC)

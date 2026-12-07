@@ -10,9 +10,8 @@ import tempfile
 
 import requests
 
-from system.runtime import NO_WINDOW, app_dir
+from system.runtime import FROZEN, MAC, NO_WINDOW, app_dir, ps_quote
 
-MAC = platform.system() == "Darwin"
 
 
 def _dismissed_path():
@@ -89,11 +88,16 @@ def newer_release():
     return release if newest and newest > _parse(VERSION) else None
 
 
+def old_exe(exe):
+    """Where an update moves the running .exe, since Windows won't overwrite it."""
+    return exe[:-4] + ".old.exe"
+
+
 def cleanup():
     """Windows: remove the .old.exe an update left (it couldn't delete itself).
     True if there was one, i.e. this copy was just updated."""
-    if getattr(sys, "frozen", False) and not MAC:
-        old = sys.executable[:-4] + ".old.exe"
+    if FROZEN and not MAC:
+        old = old_exe(sys.executable)
         if os.path.exists(old):
             try:
                 os.remove(old)
@@ -152,13 +156,12 @@ def apply(release):
                          start_new_session=True, env=env)
     else:
         exe = sys.executable
-        old = exe[:-4] + ".old.exe"
+        old = old_exe(exe)
         if os.path.exists(old):
             os.remove(old)
         # Windows won't overwrite a running .exe but will rename it.
         os.rename(exe, old)
         shutil.move(download, exe)
-        q = exe.replace("'", "''")
         subprocess.Popen(["powershell", "-NoProfile", "-Command",
-                          f"Wait-Process -Id {pid} -ErrorAction SilentlyContinue; Start-Process '{q}'"],
+                          f"Wait-Process -Id {pid} -ErrorAction SilentlyContinue; Start-Process {ps_quote(exe)}"],
                          creationflags=NO_WINDOW, env=env)

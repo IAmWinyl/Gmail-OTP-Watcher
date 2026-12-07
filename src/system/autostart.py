@@ -1,15 +1,13 @@
 """Start at login for the packaged app: a launch agent on macOS, a Startup
 folder shortcut on Windows, both pointing at the running executable."""
 import os
-import platform
 import plistlib
 import subprocess
 import sys
 
-from system.runtime import APP_NAME, NO_WINDOW, OLD_APP_NAME, app_dir
+from system.runtime import APP_NAME, FROZEN, MAC, NO_WINDOW, OLD_APP_NAME, app_dir, ps_quote
 
 LABEL = "com.gmail-otp-watcher"
-MAC = platform.system() == "Darwin"
 
 # Turned off from the menu: a later launch mustn't turn it back on.
 OFF_MARKER = os.path.join(app_dir(), "start-at-login-off")
@@ -44,17 +42,16 @@ def _write_entry():
         with open(ENTRY, "wb") as f:
             plistlib.dump(agent, f)
     else:
-        q = lambda s: s.replace("'", "''")
-        ps = (f"$s = (New-Object -ComObject WScript.Shell).CreateShortcut('{q(ENTRY)}'); "
-              f"$s.TargetPath = '{q(sys.executable)}'; $s.Arguments = '--at-login'; "
-              f"$s.WorkingDirectory = '{q(os.path.dirname(sys.executable))}'; $s.Save()")
+        ps = (f"$s = (New-Object -ComObject WScript.Shell).CreateShortcut({ps_quote(ENTRY)}); "
+              f"$s.TargetPath = {ps_quote(sys.executable)}; $s.Arguments = '--at-login'; "
+              f"$s.WorkingDirectory = {ps_quote(os.path.dirname(sys.executable))}; $s.Save()")
         subprocess.run(["powershell", "-NoProfile", "-Command", ps],
                        check=True, creationflags=NO_WINDOW)
 
 
 def sync():
     """On launch, register or re-point start at login unless it's turned off."""
-    if not getattr(sys, "frozen", False):
+    if not FROZEN:
         return
     if not os.path.exists(OFF_MARKER):
         try:

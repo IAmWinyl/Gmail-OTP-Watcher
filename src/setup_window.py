@@ -2,7 +2,6 @@
 before the tray starts, since on macOS both need the main thread."""
 import json
 import os
-import platform
 import queue
 import shutil
 import threading
@@ -12,10 +11,11 @@ from tkinter import filedialog, font as tkfont, ttk
 
 import watcher
 from system import updater
+from system.runtime import MAC
 
 WRAP = 400
 GREY, GREEN, RED = "#6b6b6b", "#1e7e34", "#c42b1c"
-TRAY_PLACE = "menu bar" if platform.system() == "Darwin" else "notification area"
+TRAY_PLACE = "menu bar" if MAC else "notification area"
 
 
 def needed():

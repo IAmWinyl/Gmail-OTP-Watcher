@@ -6,6 +6,9 @@ import sys
 # The project folder when run from source (src/system/ is two levels down).
 _PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+MAC = platform.system() == "Darwin"
+WINDOWS = platform.system() == "Windows"
+
 # Windows: run helpers without flashing a console window.
 NO_WINDOW = 0x08000000
 
@@ -23,7 +26,7 @@ OLD_APP_NAME = "OTP Watcher"  # the name before the rename
 
 def user_data_dir(name=APP_NAME):
     """Per-user data folder: Application Support on macOS, %LOCALAPPDATA% on Windows."""
-    if platform.system() == "Windows":
+    if WINDOWS:
         base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
         return os.path.join(base, name)
     return os.path.expanduser(f"~/Library/Application Support/{name}")
@@ -47,6 +50,11 @@ def app_dir():
         os.makedirs(path, exist_ok=True)
         return path
     return _PROJECT
+
+
+def ps_quote(text):
+    """text as a single-quoted PowerShell string."""
+    return "'" + text.replace("'", "''") + "'"
 
 
 def bundled_path(name):

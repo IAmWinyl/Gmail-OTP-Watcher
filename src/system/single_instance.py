@@ -1,14 +1,13 @@
 """Making sure only one copy runs, and offering to take over from another."""
 import ctypes
 import os
-import platform
 import re
 import subprocess
 import sys
 import time
 
 from system.dialogs import ask, notify
-from system.runtime import NO_WINDOW, TRAY, app_dir, user_data_dir
+from system.runtime import NO_WINDOW, TRAY, WINDOWS, app_dir, user_data_dir
 
 
 _mutex_handle = None  # Windows: kept alive for the process lifetime
@@ -30,7 +29,7 @@ def _running_copy():
         return None
     if pid == os.getpid():
         return None
-    if platform.system() == "Windows":
+    if WINDOWS:
         out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"],
                              capture_output=True, text=True, creationflags=NO_WINDOW).stdout
     else:
@@ -40,7 +39,7 @@ def _running_copy():
 
 
 def _stop_copy(pid):
-    if platform.system() == "Windows":
+    if WINDOWS:
         subprocess.run(["taskkill", "/PID", str(pid), "/F"],
                        capture_output=True, creationflags=NO_WINDOW)
     else:
@@ -69,7 +68,7 @@ def _already_running(try_lock):
     elif not pid:
         notify("Gmail OTP Watcher is already running",
                "Another copy already has the lock, so this one closed and no "
-               "second tray icon appeared." + chr(10) + chr(10) +
+               "second tray icon appeared.\n\n"
                "If you cannot see its icon, the copy holding the lock was "
                "probably started some other way, like an old manual setup or "
                "a terminal. Stop that one, then start this app again.")
@@ -79,7 +78,7 @@ def _already_running(try_lock):
 def ensure_single_instance():
     """Only one copy may run (codes would copy twice); records this one's PID."""
     global _lock_file
-    if platform.system() == "Windows":
+    if WINDOWS:
         ERROR_ALREADY_EXISTS = 183
         k32 = ctypes.windll.kernel32
         k32.CreateMutexW.restype = ctypes.c_void_p

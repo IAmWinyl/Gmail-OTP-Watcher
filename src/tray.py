@@ -1,18 +1,16 @@
 """Tray icon: none means not running, a red one means running but broken."""
 import os
-import sys
 import threading
 import time
 import subprocess
-import platform
 
 import pystray
 from PIL import Image, ImageDraw
 
 from system import autostart, updater
 from system.dialogs import ask, notify
-from system.logs import log
-from system.runtime import AT_LOGIN, app_dir
+from system.logs import LOG_PATH, log
+from system.runtime import AT_LOGIN, FROZEN, MAC, WINDOWS
 
 UPDATE_CHECK_SECONDS = 24 * 3600
 # Only the launch check asks; it retries while the network comes up after login.
@@ -20,10 +18,8 @@ LAUNCH_RETRY_SECONDS = (15, 30, 60)
 # Checks go by the wall clock, since sleep() doesn't count time spent asleep.
 UPDATE_POLL_SECONDS = 15 * 60
 
-MENU = "menu bar icon's menu" if platform.system() == "Darwin" else "tray icon's menu"
+MENU = "menu bar icon's menu" if MAC else "tray icon's menu"
 TITLE = " ".join(filter(None, ["Gmail OTP Watcher", updater.VERSION]))
-HERE = app_dir()
-LOG_PATH = os.path.join(HERE, "otp_watcher.log")
 
 # state -> (dot color, human label)
 STATES = {
@@ -60,7 +56,7 @@ def _icon_image(color, alert=False, out=64):
 def _open_log():
     if not os.path.exists(LOG_PATH):
         return  # nothing logged yet (interactive run)
-    if platform.system() == "Windows":
+    if WINDOWS:
         os.startfile(LOG_PATH)
     else:
         subprocess.run(["open", LOG_PATH])
@@ -88,11 +84,11 @@ def run(run_watcher):
         icon.icon = _icon_image(color, alert=(name in ("failed", "trouble")))
         # Windows caps the tooltip near 128 chars, so trim the reason to fit.
         head = TITLE + " - " + label
-        icon.title = head + (chr(10) + _clip(detail, 120 - len(head)) if detail else "")
+        icon.title = head + ("\n" + _clip(detail, 120 - len(head)) if detail else "")
         icon.update_menu()
 
     def on_main(fn, *args):
-        if platform.system() == "Darwin":
+        if MAC:
             # AppKit kills the process if the menu bar is touched off the main thread.
             from PyObjCTools import AppHelper
             AppHelper.callAfter(fn, *args)
@@ -220,7 +216,7 @@ def run(run_watcher):
         pystray.Menu.SEPARATOR,
         pystray.MenuItem("Start at login", on_start_at_login,
                          checked=lambda _: autostart.is_on(),
-                         visible=getattr(sys, "frozen", False)),
+                         visible=FROZEN),
         pystray.MenuItem("Quit", on_quit),
     )
 
@@ -228,7 +224,7 @@ def run(run_watcher):
     last = updater.swap_last_version()
     updated = bool(updater.VERSION) and (just_updated or bool(last and last != updater.VERSION))
     autostart.sync()
-    if getattr(sys, "frozen", False) and platform.system() == "Windows":
+    if FROZEN and WINDOWS:
         try:
             from system import windows_uninstall
             windows_uninstall.register()
@@ -238,7 +234,7 @@ def run(run_watcher):
     def announce(icon):
         # Otherwise opening it seems to do nothing: Windows hides new tray icons.
         # Not on macOS, where the icon shows anyway and osascript would label it Script Editor.
-        if platform.system() == "Darwin":
+        if MAC:
             return
         time.sleep(2)  # Windows drops a notification sent while the icon is still being added
         where = "Find it in the system tray (under ^ if it's hidden)."
