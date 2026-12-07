@@ -93,7 +93,7 @@ def _rate_limited(error):
 def _alert_outage(down, reason, limited, details):
     """One dialog per outage, on its own thread so retries carry on behind it."""
     hint = ("\n\nThe quota is shared by everything using the same Google Cloud "
-            "project, such as tools/eval_otp.py." if limited else "")
+            "project, such as tools/eval_emails.py." if limited else "")
     threading.Thread(target=notify, daemon=True, args=(
         "OTP Watcher can't check Gmail",
         f"Checking for new mail has failed for {int(down // 60)} minutes, so OTP "

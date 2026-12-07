@@ -1,13 +1,17 @@
-"""Run the extractor over recent real mail and report what it found.
+"""Run the extractor over emails and report the codes it finds.
 
-Usage: python tools/eval_otp.py [--days 30]
+Usage: python tools/eval_emails.py <file.eml | folder> [...]
+       python tools/eval_emails.py [--days 30]
 
-Covers the last N days of trash and archive plus the OTP labels. Mail is cached
-in .eval_cache/, and each run is compared with the previous one.
+Given files or folders of .eml files, prints the code each one yields. Without
+them, checks real Gmail: the last N days of trash and archive plus the OTP
+labels. That mail is cached in .eval_cache/, and each run is compared with the
+previous one.
 """
 import argparse
 import base64
 import email
+import glob
 import json
 import os
 import shutil
@@ -131,17 +135,51 @@ def report(results, prev):
                 print(f"- {r['from']} | {r['subject']}\n    was: {before[r['id']]!r}  now: {r['found']!r}")
 
 
-if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--days", type=int, default=30)
-    args = ap.parse_args()
+def expand(args):
+    """Files from the arguments: folders become their .eml files, and wildcards
+    are expanded (Windows shells leave that to the program)."""
+    paths = []
+    for arg in args:
+        if os.path.isdir(arg):
+            paths += sorted(glob.glob(os.path.join(arg, "*.eml")))
+        else:
+            paths += sorted(glob.glob(arg)) or [arg]
+    return paths
 
+
+def check_file(path):
+    with open(path, "rb") as f:
+        msg = email.message_from_binary_file(f)
+    return extract.extract_code(extract.decode_hdr(msg["subject"]), extract.get_bodies(msg))
+
+
+def check_files(paths):
+    for path in paths:
+        try:
+            code = check_file(path) or "no code"
+        except OSError as e:
+            code = f"can't read: {e.strerror}"
+        print(code if len(paths) == 1 else f"{code:<10} {os.path.basename(path)}")
+
+
+def check_gmail(days):
     prev = None
     if os.path.exists(RESULTS):
         shutil.copy(RESULTS, PREV)
         with open(PREV) as f:
             prev = json.load(f)
-    results = evaluate(args.days)
+    results = evaluate(days)
     with open(RESULTS, "w") as f:
         json.dump(results, f, indent=1)
     report(results, prev)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description="Report the codes the extractor finds.")
+    ap.add_argument("files", nargs="*", help=".eml files or folders of them; omit to check Gmail")
+    ap.add_argument("--days", type=int, default=30, help="how far back to check Gmail")
+    args = ap.parse_args()
+    if args.files:
+        check_files(expand(args.files))
+    else:
+        check_gmail(args.days)

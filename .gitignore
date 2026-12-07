@@ -2,7 +2,7 @@
 credentials.json
 token.json
 
-# Cached real emails from eval_otp.py
+# Cached real emails from tools/eval_emails.py
 .eval_cache/
 
 # Log files
