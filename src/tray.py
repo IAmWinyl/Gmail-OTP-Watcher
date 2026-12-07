@@ -235,6 +235,7 @@ def run(run_watcher):
         # Not on macOS, where the icon shows anyway and osascript would label it Script Editor.
         if platform.system() == "Darwin":
             return
+        time.sleep(2)  # Windows drops a notification sent while the icon is still being added
         try:
             icon.notify("Running in the background. Find it in the system tray "
                         "(under ^ if it's hidden).", "OTP Watcher")
@@ -245,7 +246,7 @@ def run(run_watcher):
         # Only once the icon shows: on Windows, a state change before that is lost.
         icon.visible = True
         if not AT_LOGIN:
-            announce(icon)
+            threading.Thread(target=announce, args=(icon,), daemon=True).start()
         start_worker()
         threading.Thread(target=check_for_updates, daemon=True).start()
 
