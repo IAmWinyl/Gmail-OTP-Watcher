@@ -20,6 +20,7 @@ LAUNCH_RETRY_SECONDS = (15, 30, 60)
 # Checks go by the wall clock, since sleep() doesn't count time spent asleep.
 UPDATE_POLL_SECONDS = 15 * 60
 
+MENU = "menu bar icon's menu" if platform.system() == "Darwin" else "tray icon's menu"
 HERE = app_dir()
 LOG_PATH = os.path.join(HERE, "otp_watcher.log")
 
@@ -120,16 +121,16 @@ def run(run_watcher):
 
     def offer_update(release, asked_from_menu=False):
         tag = release["tag_name"]
+        current = f"OTP Watcher {tag} is available. You're using {updater.VERSION}."
         if not updater.RELEASE:
-            ask("OTP Watcher update",
-                f"OTP Watcher {tag} is out (you have {updater.VERSION}). To update, "
-                "pull the latest code and run install.py again.")
+            ask("Update available",
+                f"{current}\n\nTo update, pull the latest code and run install.py.")
             updater.dismiss(tag)
         elif asked_from_menu or ask(
-                "OTP Watcher update",
-                f"OTP Watcher {tag} is available (you have {updater.VERSION}). "
-                "Update now? It restarts on its own afterwards.\n\nIf not, it won't "
-                "ask about this version again. Update stays in the tray menu.",
+                "Update available",
+                f"{current}\n\nDo you want to install it now? OTP Watcher will restart "
+                "automatically.\n\nIf you choose not to, you won't be reminded about "
+                f"this version. You can still install it from the {MENU}.",
                 yes="Update", no="Not now"):
             update_now(release)
         else:
