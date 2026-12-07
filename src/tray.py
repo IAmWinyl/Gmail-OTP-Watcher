@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw
 
 from system import autostart, updater
 from system.dialogs import ask, notify
-from system.logs import LOG_PATH, log
+from system.logs import log, log_path
 from system.runtime import AT_LOGIN, FROZEN, MAC, WINDOWS
 
 UPDATE_CHECK_SECONDS = 24 * 3600
@@ -53,12 +53,12 @@ def _icon_image(color, alert=False, out=64):
 
 
 def _open_log():
-    if not os.path.exists(LOG_PATH):
+    if not os.path.exists(log_path()):
         return  # nothing logged yet (interactive run)
     if WINDOWS:
-        os.startfile(LOG_PATH)
+        os.startfile(log_path())
     else:
-        subprocess.run(["open", LOG_PATH])
+        subprocess.run(["open", log_path()])
 
 
 def _clip(text, limit):

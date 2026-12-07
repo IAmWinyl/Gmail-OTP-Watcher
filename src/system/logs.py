@@ -7,10 +7,15 @@ from logging.handlers import RotatingFileHandler
 from system.runtime import app_dir
 
 
-LOG_PATH = os.path.join(app_dir(), "otp_watcher.log")
 # Off by default so the log never becomes a record of your mail.
 DEBUG = "--debug" in sys.argv
 log = logging.getLogger("otp_watcher")
+
+
+def log_path():
+    # A function, not a constant: app_dir() creates the folder, which must wait
+    # until main() has moved the old one over.
+    return os.path.join(app_dir(), "otp_watcher.log")
 
 
 class _StreamToLogger:
@@ -50,7 +55,7 @@ def setup_logging():
     if not log.handlers:  # avoid duplicate handlers if called twice
         # 1 MB per file, 3 old files kept -> at most ~4 MB on disk, ever.
         handler = RotatingFileHandler(
-            LOG_PATH, maxBytes=1_000_000, backupCount=3, encoding="utf-8")
+            log_path(), maxBytes=1_000_000, backupCount=3, encoding="utf-8")
         handler.setFormatter(
             logging.Formatter("%(asctime)s %(message)s", "%Y-%m-%d %H:%M:%S"))
         log.addHandler(handler)

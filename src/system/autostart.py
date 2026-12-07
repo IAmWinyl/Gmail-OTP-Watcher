@@ -10,7 +10,8 @@ from system.runtime import APP_NAME, FROZEN, MAC, NO_WINDOW, OLD_APP_NAME, app_d
 LABEL = "com.gmail-otp-watcher"
 
 # Turned off from the menu: a later launch mustn't turn it back on.
-OFF_MARKER = os.path.join(app_dir(), "start-at-login-off")
+def _off_marker():
+    return os.path.join(app_dir(), "start-at-login-off")
 
 if MAC:
     ENTRY = os.path.expanduser(f"~/Library/LaunchAgents/{LABEL}.plist")
@@ -53,7 +54,7 @@ def sync():
     """On launch, register or re-point start at login unless it's turned off."""
     if not FROZEN:
         return
-    if not os.path.exists(OFF_MARKER):
+    if not os.path.exists(_off_marker()):
         try:
             if not MAC and os.path.exists(OLD_ENTRY):
                 os.remove(OLD_ENTRY)  # made under the old name
@@ -63,12 +64,12 @@ def sync():
 
 
 def turn_on():
-    if os.path.exists(OFF_MARKER):
-        os.remove(OFF_MARKER)
+    if os.path.exists(_off_marker()):
+        os.remove(_off_marker())
     _write_entry()
 
 
 def turn_off():
-    open(OFF_MARKER, "w").close()
+    open(_off_marker(), "w").close()
     if os.path.exists(ENTRY):
         os.remove(ENTRY)
