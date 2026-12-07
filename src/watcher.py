@@ -50,8 +50,7 @@ def process_email(subject, bodies):
     return True
 
 
-def fetch_email(email_id, creds):
-    service = build("gmail", "v1", credentials=creds)
+def fetch_email(email_id, service):
     msg = service.users().messages().get(
         userId="me", id=email_id, format="raw").execute()
     try:
@@ -147,7 +146,7 @@ def poll_for_new_emails(creds, state=None):
                     if idle > IDLE_LIMIT_SECONDS:
                         log.debug(f"skipping {mid} (idle {int(idle)}s)")
                         continue
-                    fetch_email(mid, creds)
+                    fetch_email(mid, service)
 
             if failing_since is not None:
                 log.info(f"Gmail reachable again after {int(time.time() - failing_since)}s")
