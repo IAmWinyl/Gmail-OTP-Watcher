@@ -46,6 +46,13 @@ CODE_BLOCK = re.compile(_CODE)
 # Hyphens as boundaries, so it can't take a chunk of 111-4000445-0831426.
 CODE_IN_TEXT = re.compile(rf"(?<![A-Za-z0-9-]){_CODE}(?![A-Za-z0-9-])")
 
+# Lowercase or longer codes (Photopea's "0463127d77") only right after "code:" or "code is".
+LABELED_CODE = re.compile(
+    r"\bcode(?:\s+is)?\s*:?\s*((?=[A-Za-z0-9]*[A-Za-z])(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{4,12})"
+    r"(?![A-Za-z0-9-])",
+    re.IGNORECASE,
+)
+
 _MONTHS = r"jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec"
 
 # Security alerts print dates right beside verification wording; a year is never the code.
@@ -78,10 +85,12 @@ def extract_code(subject, bodies):
                 continue
             alone = CODE_BLOCK.fullmatch(block) is not None
             dates = [m.span() for m in DATE_TIME.finditer(block)]
-            for m in CODE_IN_TEXT.finditer(block):
-                if any(s < m.end() and m.start() < e for s, e in dates):
+            spans = [m.span() for m in CODE_IN_TEXT.finditer(block)]
+            spans += [m.span(1) for m in LABELED_CODE.finditer(block)]
+            for start, end in spans:
+                if any(s < end and start < e for s, e in dates):
                     continue
-                code = m.group()
+                code = block[start:end]
                 # Nearest wording, then alone on its line, then 6 digits, then earliest.
                 score = (dist, 0 if alone else 1, 0 if len(code) == 6 else 1, i)
                 if best is None or score < best[0]:
