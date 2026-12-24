@@ -35,6 +35,8 @@ POLL_SECONDS = 0.8
 # Seconds of failed checks before the tray turns red, then before a dialog.
 TROUBLE_AFTER = 30
 ALERT_AFTER = 10 * 60
+# A gap this much longer than the retry wait means the computer was asleep.
+SLEPT_AFTER = 5 * 60
 
 
 def process_email(subject, bodies):
@@ -108,6 +110,7 @@ def poll_for_new_emails(creds, state=None):
     user_id = "me"
     start_history_id = None  # fetched in the loop, so it shares the retries
     failing_since = None
+    last_failure = None
     alerted = False
     delay = 0
 
@@ -161,8 +164,12 @@ def poll_for_new_emails(creds, state=None):
                 print("History expired; resyncing.")
                 start_history_id = None  # too old: start again from now
                 continue
-            failing_since = failing_since or time.time()
-            down = time.time() - failing_since
+            now = time.time()
+            # Time asleep isn't an outage, so the count starts over after it.
+            if failing_since is None or now - last_failure > delay + SLEPT_AFTER:
+                failing_since = now
+            last_failure = now
+            down = now - failing_since
             limited = _rate_limited(error)
             # Retrying fast keeps a per-minute quota used up, so back off.
             delay = min(max(delay * 2, 15 if limited else 2), 60)
